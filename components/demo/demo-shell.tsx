@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
-import { useDemoScope } from "@/components/demo/demo-scope-provider";
+import { useDemoSettings } from "@/components/demo/demo-settings-provider";
 import { SESSION_STORAGE_KEYS } from "@/lib/api/session-keys";
 import { labelForCompanyId } from "@/lib/demo/company-scope";
 import type { CompanyId } from "@/lib/types/api";
@@ -44,7 +44,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
     toggleCompany,
     lockedSession,
     isScopeLocked,
-  } = useDemoScope();
+  } = useDemoSettings();
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
 

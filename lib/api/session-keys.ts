@@ -6,7 +6,7 @@ export const SESSION_STORAGE_KEYS = {
   /** JSON `CompanyId[]` — which companies are accessible to agents before session lock. */
   accessibleCompanies: "tatra_accessible_companies",
   /**
-   * Legacy single-select; migrated on read by `DemoScopeProvider`.
+   * Legacy single-select; migrated on read by `DemoSettingsProvider` if needed.
    * @deprecated
    */
   companyFilter: "tatra_company_filter",

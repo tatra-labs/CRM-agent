@@ -1,5 +1,5 @@
 import { DemoCompaniesProvider } from "@/components/demo/demo-companies-provider";
-import { DemoScopeProvider } from "@/components/demo/demo-scope-provider";
+import { DemoSettingsProvider } from "@/components/demo/demo-settings-provider";
 import { DemoShell } from "@/components/demo/demo-shell";
 import { ToastProvider } from "@/components/demo/toast-provider";
 
@@ -11,9 +11,9 @@ export default function DemoLayout({
   return (
     <ToastProvider>
       <DemoCompaniesProvider>
-        <DemoScopeProvider>
+        <DemoSettingsProvider>
           <DemoShell>{children}</DemoShell>
-        </DemoScopeProvider>
+        </DemoSettingsProvider>
       </DemoCompaniesProvider>
     </ToastProvider>
   );

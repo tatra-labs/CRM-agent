@@ -18,12 +18,14 @@ import {
 } from "@/lib/demo/company-scope";
 import type { CompanyId } from "@/lib/types/api";
 
+/** Agent 2 chat session lock — `session_company_scope` is immutable for this `sessionId`. */
 export type ChatSessionLock = {
   sessionId: string;
   companies: CompanyId[];
 };
 
-type DemoScopeContextValue = {
+export type DemoSettingsContextValue = {
+  /** Company ids the user selected for agent access (when not session-locked). */
   accessibleCompanies: CompanyId[];
   setAccessibleCompanies: (next: CompanyId[]) => void;
   toggleCompany: (id: CompanyId) => void;
@@ -31,9 +33,21 @@ type DemoScopeContextValue = {
   beginSessionLock: (sessionId: string, companies: CompanyId[]) => void;
   endSessionLock: () => void;
   isScopeLocked: boolean;
+  /**
+   * Value for `session_company_scope` on `POST /api/ask` and `POST /api/chat`
+   * (`doc/backend-design.md` §2.5).
+   */
+  getSessionCompanyScopeForApi: () => CompanyId[];
+  /**
+   * Optional display string when the server exposes resolved tenant (e.g. `GET /api/me`).
+   * Not wired until backend adds it.
+   */
+  resolvedTenantLabel: string | null;
+  setResolvedTenantLabel: (label: string | null) => void;
 };
 
-const DemoScopeContext = createContext<DemoScopeContextValue | null>(null);
+export const DemoSettingsContext =
+  createContext<DemoSettingsContextValue | null>(null);
 
 function readAccessibleFromStorage(): CompanyId[] {
   if (typeof window === "undefined") return [];
@@ -77,13 +91,16 @@ function readLockFromStorage(): ChatSessionLock | null {
   return null;
 }
 
-export function DemoScopeProvider({ children }: { children: ReactNode }) {
+export function DemoSettingsProvider({ children }: { children: ReactNode }) {
   const [accessibleCompanies, setAccessibleCompaniesState] = useState<
     CompanyId[]
   >([]);
   const [lockedSession, setLockedSession] = useState<ChatSessionLock | null>(
     null,
   );
+  const [resolvedTenantLabel, setResolvedTenantLabel] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     setAccessibleCompaniesState(readAccessibleFromStorage());
@@ -139,7 +156,12 @@ export function DemoScopeProvider({ children }: { children: ReactNode }) {
     setLockedSession(null);
   }, []);
 
-  const value = useMemo<DemoScopeContextValue>(
+  const getSessionCompanyScopeForApi = useCallback((): CompanyId[] => {
+    if (lockedSession) return lockedSession.companies;
+    return accessibleCompanies;
+  }, [lockedSession, accessibleCompanies]);
+
+  const value = useMemo<DemoSettingsContextValue>(
     () => ({
       accessibleCompanies,
       setAccessibleCompanies,
@@ -148,6 +170,9 @@ export function DemoScopeProvider({ children }: { children: ReactNode }) {
       beginSessionLock,
       endSessionLock,
       isScopeLocked: lockedSession !== null,
+      getSessionCompanyScopeForApi,
+      resolvedTenantLabel,
+      setResolvedTenantLabel,
     }),
     [
       accessibleCompanies,
@@ -156,26 +181,28 @@ export function DemoScopeProvider({ children }: { children: ReactNode }) {
       lockedSession,
       beginSessionLock,
       endSessionLock,
+      getSessionCompanyScopeForApi,
+      resolvedTenantLabel,
     ],
   );
 
   return (
-    <DemoScopeContext.Provider value={value}>
+    <DemoSettingsContext.Provider value={value}>
       {children}
-    </DemoScopeContext.Provider>
+    </DemoSettingsContext.Provider>
   );
 }
 
-export function useDemoScope(): DemoScopeContextValue {
-  const ctx = useContext(DemoScopeContext);
+export function useDemoSettings(): DemoSettingsContextValue {
+  const ctx = useContext(DemoSettingsContext);
   if (!ctx) {
-    throw new Error("useDemoScope must be used under DemoScopeProvider");
+    throw new Error("useDemoSettings must be used under DemoSettingsProvider");
   }
   return ctx;
 }
 
-export function useDemoScopeOptional(): DemoScopeContextValue | null {
-  return useContext(DemoScopeContext);
+export function useDemoSettingsOptional(): DemoSettingsContextValue | null {
+  return useContext(DemoSettingsContext);
 }
 
 export function isScopeAllowedForSession(

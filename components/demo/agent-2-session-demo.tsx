@@ -1,7 +1,7 @@
 "use client";
 
 import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
-import { useDemoScope } from "@/components/demo/demo-scope-provider";
+import { useDemoSettings } from "@/components/demo/demo-settings-provider";
 import { labelForCompanyId } from "@/lib/demo/company-scope";
 
 /**
@@ -16,7 +16,7 @@ export function Agent2SessionDemo() {
     endSessionLock,
     lockedSession,
     isScopeLocked,
-  } = useDemoScope();
+  } = useDemoSettings();
 
   return (
     <div className="demo-session-demo">

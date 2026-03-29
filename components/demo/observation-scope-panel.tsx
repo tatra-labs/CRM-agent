@@ -1,7 +1,7 @@
 "use client";
 
 import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
-import { useDemoScope } from "@/components/demo/demo-scope-provider";
+import { useDemoSettings } from "@/components/demo/demo-settings-provider";
 import { labelForCompanyId } from "@/lib/demo/company-scope";
 
 /**
@@ -10,7 +10,7 @@ import { labelForCompanyId } from "@/lib/demo/company-scope";
  */
 export function ObservationScopePanel() {
   const { companies } = useDemoCompanies();
-  const { accessibleCompanies, lockedSession, isScopeLocked } = useDemoScope();
+  const { accessibleCompanies, lockedSession, isScopeLocked } = useDemoSettings();
 
   const scopeLabel =
     accessibleCompanies.length === 0
