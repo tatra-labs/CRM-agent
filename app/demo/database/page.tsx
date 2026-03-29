@@ -1,10 +1,5 @@
-import { DemoTabPlaceholder } from "@/components/demo/demo-tab-placeholder";
+import { DatabaseTab } from "@/components/demo/database-tab";
 
 export default function DatabasePage() {
-  return (
-    <DemoTabPlaceholder
-      title="Database"
-      description="Accounts table, filters, and pagination will connect to GET /api/accounts (Phase 4)."
-    />
-  );
+  return <DatabaseTab />;
 }

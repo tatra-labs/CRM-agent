@@ -99,6 +99,15 @@ export const accountRowSchema = z
     extensions: z.record(z.string(), z.unknown()).optional(),
     ingest_job_id: z.string().nullable().optional(),
     field_metadata_snapshot: z.record(z.string(), z.unknown()).optional(),
+    /**
+     * When this row was first written to Postgres (load time). ISO 8601.
+     * Distinct from `last_activity` (CRM / source field). `doc/design.md` §10.6 `created_at`.
+     */
+    created_at: z.string().optional(),
+    /** Last update to this row in DB. ISO 8601. */
+    updated_at: z.string().optional(),
+    /** Source CSV filename from the ingest job (denormalized for reviewers). */
+    source_filename: z.string().nullable().optional(),
   })
   .passthrough();
 
