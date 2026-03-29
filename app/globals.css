@@ -1202,6 +1202,171 @@ body {
   font-size: 0.9rem;
 }
 
+/* Architecture tab — Phase 8 (`plan/frontend_plan.md` §8) */
+.architecture-tab {
+  padding: 0 0 2rem;
+  max-width: 52rem;
+}
+
+.architecture-tab__header {
+  margin-bottom: 1.5rem;
+}
+
+.architecture-tab__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.architecture-tab__lead {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--demo-muted);
+}
+
+.architecture-tab__inlineLink {
+  color: var(--demo-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.architecture-tab__inlineLink:hover {
+  color: var(--demo-text);
+}
+
+.architecture-tab__section {
+  margin-bottom: 2rem;
+}
+
+.architecture-tab__h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--demo-border);
+  padding-bottom: 0.35rem;
+}
+
+.architecture-tab__h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--demo-text);
+}
+
+.architecture-tab__p {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.architecture-tab__p--muted {
+  color: var(--demo-muted);
+  font-size: 0.85rem;
+}
+
+.architecture-tab__tableWrap {
+  overflow-x: auto;
+  margin: 0.5rem 0 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+}
+
+.architecture-tab__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.architecture-tab__table th,
+.architecture-tab__table td {
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  border-bottom: 1px solid var(--demo-border);
+  vertical-align: top;
+}
+
+.architecture-tab__table th {
+  background: var(--demo-bg);
+  font-weight: 600;
+  color: var(--demo-muted);
+}
+
+.architecture-tab__table tr:last-child td {
+  border-bottom: none;
+}
+
+.architecture-tab__cards {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .architecture-tab__cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.architecture-tab__card {
+  padding: 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+}
+
+.architecture-tab__card .architecture-tab__h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--demo-muted);
+}
+
+.architecture-tab__card .architecture-tab__p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.architecture-tab__flow {
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-bg);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.architecture-tab__ruleList {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.architecture-tab__ruleList li {
+  margin-bottom: 0.35rem;
+}
+
+.architecture-tab__ruleList code {
+  font-size: 0.85em;
+}
+
+.architecture-tab__footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--demo-border);
+}
+
+.architecture-tab__footer .architecture-tab__p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--demo-muted);
+}
+
 /* Ingestion tab — Phase 5 (`plan/frontend_plan.md` §5) */
 .ingestion-tab {
   padding: 0 0 2rem;
