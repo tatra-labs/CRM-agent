@@ -41,9 +41,14 @@ export function DemoShell({ children }: { children: ReactNode }) {
     <div className="demo-shell">
       <header className="demo-shell__header">
         <div className="demo-shell__headerRow">
-          <Link href="/demo/database" className="demo-shell__brand">
-            Tatra
-          </Link>
+          <div className="demo-shell__brandRow">
+            <Link href="/demo/database" className="demo-shell__brand">
+              Tatra
+            </Link>
+            <Link href="/demo/docs" className="demo-shell__docs">
+              Docs
+            </Link>
+          </div>
           <div className="demo-shell__controls">
             <div className="demo-shell__field demo-shell__field--grow">
               <span

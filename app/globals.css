@@ -219,6 +219,118 @@ body {
   color: var(--demo-muted);
 }
 
+/* Toast — Phase 1.3 (`plan/frontend_plan.md` §1.3) */
+.demo-toast-region {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 50;
+  max-width: min(22rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.demo-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+
+.demo-toast--error {
+  border-color: #8a3d3d;
+  background: #1f1214;
+}
+
+.demo-toast--info {
+  border-color: var(--demo-accent-dim);
+}
+
+.demo-toast__msg {
+  flex: 1;
+  min-width: 0;
+}
+
+.demo-toast__dismiss {
+  flex-shrink: 0;
+  padding: 0 0.2rem;
+  border: none;
+  background: none;
+  color: var(--demo-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.demo-toast__dismiss:hover {
+  color: var(--demo-text);
+}
+
+.demo-shell__brandRow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.demo-shell__docs {
+  font-size: 0.8125rem;
+  color: var(--demo-muted);
+  text-decoration: none;
+}
+
+.demo-shell__docs:hover {
+  color: var(--demo-accent);
+}
+
+.demo-docs {
+  max-width: 40rem;
+}
+
+.demo-docs__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.demo-docs__lead {
+  margin: 0 0 1rem;
+  color: var(--demo-muted);
+  line-height: 1.5;
+  font-size: 0.9375rem;
+}
+
+.demo-docs__list {
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.7;
+  color: var(--demo-text);
+  font-size: 0.9rem;
+}
+
+.demo-docs__dash {
+  color: var(--demo-muted);
+}
+
+.demo-docs__back {
+  margin: 1.5rem 0 0;
+  font-size: 0.875rem;
+}
+
+.demo-docs__back a {
+  color: var(--demo-accent);
+  text-decoration: none;
+}
+
+.demo-docs__back a:hover {
+  text-decoration: underline;
+}
+
 .demo-shell__field input,
 .demo-shell__field select {
   min-width: 12rem;

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useToast } from "@/components/demo/toast-provider";
 import { apiFetch } from "@/lib/api/client";
 import { apiRoutes } from "@/lib/api/routes";
 import {
@@ -29,6 +30,7 @@ const DemoCompaniesContext = createContext<DemoCompaniesContextValue | null>(
 );
 
 export function DemoCompaniesProvider({ children }: { children: ReactNode }) {
+  const { showToast } = useToast();
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,12 +44,15 @@ export function DemoCompaniesProvider({ children }: { children: ReactNode }) {
       });
       setCompanies(data?.data ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load companies");
+      const msg =
+        e instanceof Error ? e.message : "Failed to load companies";
+      setError(msg);
       setCompanies([]);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     void refetch();

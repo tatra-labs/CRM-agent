@@ -37,7 +37,7 @@ The shell loads **`GET /api/companies`** and lets you choose **which logical com
 | `npm run lint` | ESLint (`next lint`) |
 | `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
 
-The root path **`/`** and **`/demo`** redirect to **`/demo/database`**. Tab routes are **`/demo/database`**, **`/demo/ingestion`**, **`/demo/agent-1`**, **`/demo/agent-2`**, **`/demo/architecture`**, **`/demo/graph`**, **`/demo/observation`** (see **`plan/frontend_plan.md`** Phase 1).
+The root path **`/`** and **`/demo`** redirect to **`/demo/database`**. Main tab routes are **`/demo/database`**, **`/demo/ingestion`**, **`/demo/agent-1`**, **`/demo/agent-2`**, **`/demo/architecture`**, **`/demo/graph`**, **`/demo/observation`**; **`/demo/docs`** lists repository documentation paths (see **`plan/frontend_plan.md`** Phase 1.3). API errors in the shell (e.g. failed **`GET /api/companies`**) show a **toast** as well as inline messaging.
 
 ## Documentation map
 

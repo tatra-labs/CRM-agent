@@ -1,6 +1,7 @@
 import { DemoCompaniesProvider } from "@/components/demo/demo-companies-provider";
 import { DemoScopeProvider } from "@/components/demo/demo-scope-provider";
 import { DemoShell } from "@/components/demo/demo-shell";
+import { ToastProvider } from "@/components/demo/toast-provider";
 
 export default function DemoLayout({
   children,
@@ -8,10 +9,12 @@ export default function DemoLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <DemoCompaniesProvider>
-      <DemoScopeProvider>
-        <DemoShell>{children}</DemoShell>
-      </DemoScopeProvider>
-    </DemoCompaniesProvider>
+    <ToastProvider>
+      <DemoCompaniesProvider>
+        <DemoScopeProvider>
+          <DemoShell>{children}</DemoShell>
+        </DemoScopeProvider>
+      </DemoCompaniesProvider>
+    </ToastProvider>
   );
 }
