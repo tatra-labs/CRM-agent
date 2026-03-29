@@ -1,0 +1,96 @@
+/**
+ * Central env accessors for server-side code (Route Handlers, server actions).
+ * Values come from process.env — set via .env locally and Vercel env vars in production.
+ *
+ * Services: Anthropic, Supabase (Postgres), Neo4j Aura, Upstash Redis (see .env.example).
+ */
+
+function optional(name: string): string | undefined {
+  const v = process.env[name];
+  return v && v.length > 0 ? v : undefined;
+}
+
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v) {
+    throw new Error(
+      `[env] Missing required environment variable: ${name}. See .env.example.`,
+    );
+  }
+  return v;
+}
+
+/** Anthropic — used by all LLM / LangGraph agent paths. */
+export function getAnthropicApiKey(): string {
+  return required("ANTHROPIC_API_KEY");
+}
+
+/** Supabase — URL + keys for client/admin APIs; prefer DATABASE_URL for raw SQL from API routes. */
+export function getSupabaseConfig() {
+  return {
+    url: optional("SUPABASE_URL"),
+    anonKey: optional("SUPABASE_ANON_KEY"),
+    serviceRoleKey: optional("SUPABASE_SERVICE_ROLE_KEY"),
+  };
+}
+
+/** Postgres connection string (Supabase pooler or direct). */
+export function getDatabaseUrl(): string {
+  return required("DATABASE_URL");
+}
+
+export function isDatabaseConfigured(): boolean {
+  return Boolean(optional("DATABASE_URL"));
+}
+
+/** Neo4j Aura — graph database (optional until graph routes are hit). */
+export function isNeo4jConfigured(): boolean {
+  return Boolean(
+    optional("NEO4J_URI") && optional("NEO4J_USERNAME") && optional("NEO4J_PASSWORD"),
+  );
+}
+
+/** Use when opening a Neo4j driver; throws if Aura vars are missing. */
+export function getNeo4jConfig() {
+  return {
+    uri: required("NEO4J_URI"),
+    username: required("NEO4J_USERNAME"),
+    password: required("NEO4J_PASSWORD"),
+    database: optional("NEO4J_DATABASE") ?? "neo4j",
+    auraInstanceId: optional("AURA_INSTANCEID"),
+    auraInstanceName: optional("AURA_INSTANCENAME"),
+  };
+}
+
+/** Upstash Redis — REST client (@upstash/redis). */
+export function getUpstashRedisConfig() {
+  return {
+    url: optional("UPSTASH_REDIS_REST_URL"),
+    token: optional("UPSTASH_REDIS_REST_TOKEN"),
+  };
+}
+
+/** Returns true if Upstash REST credentials are set (cache / rate-limit features can run). */
+export function isUpstashRedisConfigured(): boolean {
+  const { url, token } = getUpstashRedisConfig();
+  return Boolean(url && token);
+}
+
+/** Langfuse — optional observability. */
+export function getLangfuseConfig() {
+  return {
+    publicKey: optional("LANGFUSE_PUBLIC_KEY"),
+    secretKey: optional("LANGFUSE_SECRET_KEY"),
+    baseUrl: optional("LANGFUSE_BASE_URL") ?? "https://cloud.langfuse.com",
+  };
+}
+
+export function isLangfuseConfigured(): boolean {
+  const { publicKey, secretKey } = getLangfuseConfig();
+  return Boolean(publicKey && secretKey);
+}
+
+/** Internal cron / worker authentication. */
+export function getCronSecret(): string | undefined {
+  return optional("CRON_SECRET");
+}

@@ -144,6 +144,13 @@ data/
 
 # doc files
 doc/
+plan/
 
 # coding env
 .cursor/
+
+# Playwright (`npm run test:e2e`)
+/playwright-report/
+/test-results/
+/blob-report/
+/playwright/.cache/
