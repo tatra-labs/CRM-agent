@@ -55,6 +55,9 @@ function IngestStepper({ status }: { status: IngestJobStatus | null }) {
 
   const pastQueued = s !== "queued";
   const inProcessing = s === "processing";
+  /** True once the job has left the processing phase (review, complete, or failed). */
+  const processingDone =
+    s === "awaiting_review" || s === "complete" || s === "failed";
   const inReview = s === "awaiting_review";
   const terminal = isTerminal(s);
   const failed = s === "failed";
@@ -69,7 +72,7 @@ function IngestStepper({ status }: { status: IngestJobStatus | null }) {
       </div>
       <div className="ingestion-tab__stepLine" data-done={pastQueued} />
       <div
-        className={`ingestion-tab__step ${inProcessing ? "ingestion-tab__step--active" : pastQueued && !inReview && !terminal ? "ingestion-tab__step--done" : ""} ${failed && !pastQueued ? "ingestion-tab__step--fail" : ""}`}
+        className={`ingestion-tab__step ${inProcessing ? "ingestion-tab__step--active" : processingDone ? "ingestion-tab__step--done" : ""}`}
       >
         <span className="ingestion-tab__stepDot">2</span>
         <span className="ingestion-tab__stepLabel">
@@ -81,7 +84,7 @@ function IngestStepper({ status }: { status: IngestJobStatus | null }) {
       </div>
       <div
         className="ingestion-tab__stepLine"
-        data-done={pastQueued && (inProcessing ? false : inReview || terminal)}
+        data-done={processingDone}
       />
       <div
         className={`ingestion-tab__step ${inReview ? "ingestion-tab__step--active" : terminal && !failed ? "ingestion-tab__step--done" : ""}`}
@@ -119,6 +122,7 @@ export function IngestionTab() {
 
   const [reviewJson, setReviewJson] = useState('{"approved_mappings":{}}');
   const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState<unknown>(null);
 
   const loadList = useCallback(async () => {
     setListLoading(true);
@@ -146,6 +150,10 @@ export function IngestionTab() {
   useEffect(() => {
     void loadList();
   }, [loadList]);
+
+  useEffect(() => {
+    setReviewError(null);
+  }, [selectedJobId]);
 
   useEffect(() => {
     if (!selectedJobId) {
@@ -221,6 +229,7 @@ export function IngestionTab() {
       return;
     }
     setReviewBusy(true);
+    setReviewError(null);
     try {
       await patchIngestReview(selectedJobId, body);
       showToast("Review submitted.", "info");
@@ -228,6 +237,7 @@ export function IngestionTab() {
       setJobStatus(st);
       void loadList();
     } catch (err) {
+      setReviewError(err);
       const msg =
         err instanceof ApiRequestError ? err.message : String(err);
       showToast(msg, "error");
@@ -471,6 +481,17 @@ export function IngestionTab() {
                     submit approved column mappings as JSON. Body shape follows
                     your backend contract.
                   </p>
+                  {reviewError ? (
+                    <ApiErrorAlert
+                      error={
+                        reviewError instanceof ApiRequestError
+                          ? reviewError
+                          : reviewError instanceof Error
+                            ? reviewError
+                            : new Error(String(reviewError))
+                      }
+                    />
+                  ) : null}
                   <textarea
                     className="ingestion-tab__textarea"
                     value={reviewJson}
