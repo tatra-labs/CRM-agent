@@ -1,10 +1,5 @@
-import { DemoTabPlaceholder } from "@/components/demo/demo-tab-placeholder";
+import { IngestionTab } from "@/components/demo/ingestion-tab";
 
 export default function IngestionPage() {
-  return (
-    <DemoTabPlaceholder
-      title="Ingestion"
-      description="CSV upload, job list, status polling, and HITL review will land in Phase 5."
-    />
-  );
+  return <IngestionTab />;
 }

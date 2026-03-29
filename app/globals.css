@@ -633,6 +633,291 @@ body {
   color: var(--demo-muted);
 }
 
+/* Ingestion tab — Phase 5 (`plan/frontend_plan.md` §5) */
+.ingestion-tab {
+  padding: 0 0 2rem;
+  max-width: 100%;
+}
+
+.ingestion-tab__header {
+  margin-bottom: 1.25rem;
+}
+
+.ingestion-tab__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.ingestion-tab__lead {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+}
+
+.ingestion-tab__section {
+  margin-bottom: 2rem;
+}
+
+.ingestion-tab__sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.ingestion-tab__h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.ingestion-tab__h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.ingestion-tab__upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+}
+
+.ingestion-tab__input,
+.ingestion-tab__file {
+  min-width: 12rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.875rem;
+}
+
+.ingestion-tab__btn {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-accent-dim);
+  color: var(--demo-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ingestion-tab__btn:hover:not(:disabled) {
+  border-color: var(--demo-accent);
+  color: var(--demo-accent);
+}
+
+.ingestion-tab__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ingestion-tab__btn--ghost {
+  background: transparent;
+}
+
+.ingestion-tab__banner {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  background: rgba(80, 60, 20, 0.25);
+  font-size: 0.85rem;
+  color: #e8c96a;
+}
+
+.ingestion-tab__tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+}
+
+.ingestion-tab__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.ingestion-tab__table th,
+.ingestion-tab__table td {
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid var(--demo-border);
+  text-align: left;
+}
+
+.ingestion-tab__table th {
+  background: var(--demo-bg);
+  color: var(--demo-muted);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ingestion-tab__tr--selected {
+  background: rgba(110, 168, 255, 0.08);
+}
+
+.ingestion-tab__select {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--demo-accent);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.ingestion-tab__select:hover {
+  text-decoration: underline;
+}
+
+.ingestion-tab__muted {
+  font-size: 0.85rem;
+  color: var(--demo-muted);
+}
+
+.ingestion-tab__jobId {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  word-break: break-all;
+}
+
+.ingestion-tab__filename {
+  color: var(--demo-muted);
+}
+
+.ingestion-tab__statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.ingestion-tab__stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.25rem 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-bg);
+}
+
+.ingestion-tab__step {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--demo-muted);
+}
+
+.ingestion-tab__step--active {
+  color: var(--demo-accent);
+  font-weight: 600;
+}
+
+.ingestion-tab__step--done {
+  color: #8fdf9a;
+}
+
+.ingestion-tab__step--fail {
+  color: #f0a8a8;
+}
+
+.ingestion-tab__stepDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--demo-border);
+  font-size: 0.65rem;
+}
+
+.ingestion-tab__step--active .ingestion-tab__stepDot {
+  border-color: var(--demo-accent);
+}
+
+.ingestion-tab__stepLabel {
+  white-space: nowrap;
+}
+
+.ingestion-tab__stage {
+  font-weight: 400;
+  color: var(--demo-muted);
+}
+
+.ingestion-tab__stepLine {
+  width: 1.25rem;
+  height: 2px;
+  margin-top: 0.6rem;
+  background: var(--demo-border);
+  flex-shrink: 0;
+}
+
+.ingestion-tab__stepLine[data-done="true"] {
+  background: #3d5a48;
+}
+
+.ingestion-tab__details {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-surface);
+}
+
+.ingestion-tab__details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--demo-muted);
+}
+
+.ingestion-tab__review {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+}
+
+.ingestion-tab__reviewHint {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  color: var(--demo-muted);
+  line-height: 1.45;
+}
+
+.ingestion-tab__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  resize: vertical;
+}
+
 /* Shared UI — Phase 3 (`plan/frontend_plan.md` §3) */
 
 .data-drawer-root {

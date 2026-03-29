@@ -17,4 +17,6 @@ export const SESSION_STORAGE_KEYS = {
   agent1History: "agent1_history",
   agent2Sessions: "agent2_sessions",
   lastTracePayload: "last_trace_payload",
+  /** JSON `string[]` — recent ingest `job_id`s when `GET /api/ingest` is unavailable (`plan/frontend_plan.md` §5.1). */
+  ingestJobIdsFallback: "tatra_ingest_job_ids_fallback",
 } as const;
