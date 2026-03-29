@@ -316,6 +316,8 @@ export type GraphQueryRequest = z.infer<typeof graphQueryRequestSchema>;
 export const healthResponseSchema = z.object({
   ok: z.boolean(),
   version: z.string().optional(),
+  /** True when `DATABASE_URL` is set and a simple query succeeded. */
+  database: z.boolean().optional(),
 });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
