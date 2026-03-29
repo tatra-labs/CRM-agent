@@ -10,6 +10,7 @@ import {
   type MappedAccountRow,
   parseCsvContent,
 } from "@/lib/server/ingest-csv";
+import { replaceStubIngestMetadata } from "@/lib/server/ingest-mapping-repository";
 import {
   findNextQueuedJobId,
   getIngestJob,
@@ -210,6 +211,10 @@ export async function processIngestJob(
 
   await client.query("BEGIN");
   try {
+    if (profile === "company_a" || profile === "company_b") {
+      await replaceStubIngestMetadata(client, jobId, profile);
+    }
+
     await client.query(`DELETE FROM accounts WHERE ingest_job_id = $1`, [jobId]);
 
     const neoBatch: SyncNeoRow[] = [];
