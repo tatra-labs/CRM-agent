@@ -633,6 +633,278 @@ body {
   color: var(--demo-muted);
 }
 
+/* Agent 1 — Phase 6 (`plan/frontend_plan.md` §6) */
+.agent1-tab {
+  padding: 0 0 2rem;
+  max-width: 100%;
+}
+
+.agent1-tab__header {
+  margin-bottom: 1rem;
+}
+
+.agent1-tab__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.agent1-tab__lead {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+}
+
+.agent1-tab__layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 17rem) 1fr;
+  gap: 1.25rem;
+  align-items: start;
+  min-height: 22rem;
+}
+
+@media (max-width: 52rem) {
+  .agent1-tab__layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.agent1-tab__sidebar {
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  padding: 0.75rem;
+  max-height: min(70vh, 32rem);
+  overflow: auto;
+}
+
+.agent1-tab__sidebarTitle {
+  margin: 0 0 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--demo-muted);
+}
+
+.agent1-tab__sidebarList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent1-tab__sidebarBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent1-tab__sidebarBtn:hover {
+  border-color: var(--demo-border);
+}
+
+.agent1-tab__sidebarBtn--active {
+  border-color: var(--demo-accent-dim);
+  background: rgba(110, 168, 255, 0.08);
+}
+
+.agent1-tab__sidebarQ {
+  line-height: 1.35;
+}
+
+.agent1-tab__sidebarTime {
+  font-size: 0.65rem;
+  color: var(--demo-muted);
+}
+
+.agent1-tab__main {
+  display: flex;
+  flex-direction: column;
+  min-height: 22rem;
+  min-width: 0;
+}
+
+.agent1-tab__thread {
+  flex: 1;
+  min-height: 8rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  overflow: auto;
+}
+
+.agent1-tab__bubble {
+  margin-bottom: 1rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  max-width: 100%;
+}
+
+.agent1-tab__bubble--user {
+  margin-left: auto;
+  max-width: min(100%, 36rem);
+  background: rgba(110, 168, 255, 0.12);
+  border: 1px solid var(--demo-accent-dim);
+}
+
+.agent1-tab__bubble--asst {
+  background: var(--demo-bg);
+  border: 1px solid var(--demo-border);
+}
+
+.agent1-tab__bubbleLabel {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--demo-muted);
+  margin-bottom: 0.35rem;
+}
+
+.agent1-tab__bubbleText {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.agent1-tab__answerText {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.agent1-tab__answerJson {
+  margin-top: 0.35rem;
+}
+
+.agent1-tab__evidence {
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--demo-border);
+}
+
+.agent1-tab__evidenceTitle {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--demo-muted);
+}
+
+.agent1-tab__evidenceText {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--demo-text);
+}
+
+.agent1-tab__trace {
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--demo-border);
+}
+
+.agent1-tab__traceTitle {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--demo-muted);
+}
+
+.agent1-tab__traceList {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.agent1-tab__external,
+.agent1-tab__obsLink {
+  color: var(--demo-accent);
+}
+
+.agent1-tab__openData {
+  margin-top: 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--demo-accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.agent1-tab__openData:hover {
+  border-color: var(--demo-accent-dim);
+}
+
+.agent1-tab__composer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.agent1-tab__composerLabel {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--demo-muted);
+}
+
+.agent1-tab__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.9rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.agent1-tab__send {
+  align-self: flex-start;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-accent-dim);
+  color: var(--demo-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agent1-tab__send:hover:not(:disabled) {
+  border-color: var(--demo-accent);
+  color: var(--demo-accent);
+}
+
+.agent1-tab__send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.agent1-tab__muted {
+  color: var(--demo-muted);
+  font-size: 0.9rem;
+}
+
 /* Ingestion tab — Phase 5 (`plan/frontend_plan.md` §5) */
 .ingestion-tab {
   padding: 0 0 2rem;
