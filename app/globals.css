@@ -905,6 +905,303 @@ body {
   font-size: 0.9rem;
 }
 
+/* Agent 2 — Phase 7 (`plan/frontend_plan.md` §7) */
+.agent2-tab {
+  padding: 0 0 2rem;
+  max-width: 100%;
+}
+
+.agent2-tab__header {
+  margin-bottom: 1rem;
+}
+
+.agent2-tab__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.agent2-tab__lead {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+}
+
+.agent2-tab__layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 17rem) 1fr;
+  gap: 1.25rem;
+  align-items: start;
+  min-height: 22rem;
+}
+
+@media (max-width: 52rem) {
+  .agent2-tab__layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.agent2-tab__sidebar {
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  padding: 0.75rem;
+  max-height: min(70vh, 32rem);
+  overflow: auto;
+}
+
+.agent2-tab__sidebarHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.agent2-tab__sidebarTitle {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--demo-muted);
+}
+
+.agent2-tab__newSession {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-accent);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agent2-tab__newSession:hover {
+  border-color: var(--demo-accent-dim);
+}
+
+.agent2-tab__sidebarList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent2-tab__sidebarBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent2-tab__sidebarBtn:hover {
+  border-color: var(--demo-border);
+}
+
+.agent2-tab__sidebarBtn--active {
+  border-color: var(--demo-accent-dim);
+  background: rgba(110, 168, 255, 0.08);
+}
+
+.agent2-tab__sidebarLabel {
+  line-height: 1.35;
+}
+
+.agent2-tab__sidebarTime {
+  font-size: 0.65rem;
+  color: var(--demo-muted);
+}
+
+.agent2-tab__main {
+  display: flex;
+  flex-direction: column;
+  min-height: 22rem;
+  min-width: 0;
+}
+
+.agent2-tab__sessionMeta {
+  margin: 0 0 0.65rem;
+  font-size: 0.78rem;
+  color: var(--demo-muted);
+  word-break: break-all;
+}
+
+.agent2-tab__thread {
+  flex: 1;
+  min-height: 8rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  overflow: auto;
+}
+
+.agent2-tab__bubble {
+  margin-bottom: 1rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  max-width: 100%;
+}
+
+.agent2-tab__bubble--user {
+  margin-left: auto;
+  max-width: min(100%, 36rem);
+  background: rgba(110, 168, 255, 0.12);
+  border: 1px solid var(--demo-accent-dim);
+}
+
+.agent2-tab__bubble--asst {
+  background: var(--demo-bg);
+  border: 1px solid var(--demo-border);
+}
+
+.agent2-tab__bubbleLabel {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--demo-muted);
+  margin-bottom: 0.35rem;
+}
+
+.agent2-tab__bubbleText {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.agent2-tab__bubbleTime {
+  margin: 0.35rem 0 0;
+  font-size: 0.65rem;
+  color: var(--demo-muted);
+}
+
+.agent2-tab__referent {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.agent2-tab__referentBadge {
+  display: inline-block;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: rgba(110, 168, 255, 0.15);
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--demo-muted);
+}
+
+.agent2-tab__trace {
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-bg);
+}
+
+.agent2-tab__traceTitle {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--demo-muted);
+}
+
+.agent2-tab__traceList {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.agent2-tab__external,
+.agent2-tab__obsLink {
+  color: var(--demo-accent);
+}
+
+.agent2-tab__openData {
+  margin-bottom: 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--demo-accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.agent2-tab__openData:hover {
+  border-color: var(--demo-accent-dim);
+}
+
+.agent2-tab__composer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.agent2-tab__composerLabel {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--demo-muted);
+}
+
+.agent2-tab__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.9rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.agent2-tab__send {
+  align-self: flex-start;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-accent-dim);
+  color: var(--demo-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agent2-tab__send:hover:not(:disabled) {
+  border-color: var(--demo-accent);
+  color: var(--demo-accent);
+}
+
+.agent2-tab__send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.agent2-tab__muted {
+  color: var(--demo-muted);
+  font-size: 0.9rem;
+}
+
 /* Ingestion tab — Phase 5 (`plan/frontend_plan.md` §5) */
 .ingestion-tab {
   padding: 0 0 2rem;
