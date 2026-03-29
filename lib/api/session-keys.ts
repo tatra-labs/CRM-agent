@@ -12,6 +12,8 @@ export const SESSION_STORAGE_KEYS = {
   companyFilter: "tatra_company_filter",
   /** JSON `{ sessionId, companies: CompanyId[] }` — Agent 2 chat session lock (`doc/backend-design.md` §2.4). */
   chatSessionLock: "tatra_chat_session_lock",
+  /** `"true"` \| `"false"` — accessible companies right sidebar expanded. */
+  sidebarCompaniesOpen: "tatra_sidebar_companies_open",
   agent1History: "agent1_history",
   agent2Sessions: "agent2_sessions",
   lastTracePayload: "last_trace_payload",

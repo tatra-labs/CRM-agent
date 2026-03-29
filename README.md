@@ -25,7 +25,7 @@ Next.js app (App Router): UI and `/api/*` route handlers in one deploy. See **`d
 
 ### Company scope (assessment UI)
 
-The shell loads **`GET /api/companies`** and lets you choose **which logical companies** (stable **uuid** + **name**) are **accessible** to agents — including **none**. That scope is sent as **`session_company_scope`** (uuid array) on ask/chat and appears on traces / Observation. Each **ingest** requires **`company_name` + CSV file**; new companies **enlarge** the list. An **Agent 2** chat session **locks** the scope until the session ends (`doc/backend-design.md` §2.5). The browser does **not** send a Bearer token; tenant is resolved **server-side**.
+The shell loads **`GET /api/companies`** and lets you choose **which logical companies** (stable **uuid** + **name**) are **accessible** to agents — including **none** — in a **toggleable right sidebar** (header button; open/closed is remembered in the browser). That scope is sent as **`session_company_scope`** (uuid array) on ask/chat and appears on traces / Observation. Each **ingest** requires **`company_name` + CSV file**; new companies **enlarge** the list. An **Agent 2** chat session **locks** the scope until the session ends (`doc/backend-design.md` §2.5). The browser does **not** send a Bearer token; tenant is resolved **server-side**.
 
 ## Run locally
 

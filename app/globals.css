@@ -36,8 +36,9 @@ body {
 .demo-shell__headerRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 1rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
   padding: 0.75rem 1.25rem;
 }
 
@@ -53,13 +54,38 @@ body {
   color: var(--demo-accent);
 }
 
-.demo-shell__controls {
+.demo-shell__sidebarToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.demo-shell__sidebarToggle:hover {
+  border-color: var(--demo-accent-dim);
+  color: var(--demo-accent);
+}
+
+.demo-shell__sidebarToggleLabel {
+  font-weight: 500;
+}
+
+.demo-shell__sidebarToggleChev {
+  color: var(--demo-muted);
+  font-size: 0.9rem;
+}
+
+.demo-shell__body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1rem 1.5rem;
-  margin-left: auto;
-  max-width: min(100%, 52rem);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
 }
 
 .demo-shell__field {
@@ -85,6 +111,13 @@ body {
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
   margin-top: 0.25rem;
+}
+
+.demo-shell__checkboxRow--stack {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0.5rem;
 }
 
 .demo-shell__check {
@@ -384,7 +417,72 @@ body {
 
 .demo-shell__main {
   flex: 1;
+  min-width: 0;
+  overflow: auto;
   padding: 1.5rem 1.25rem 2rem;
+}
+
+.demo-shell__sidebar {
+  flex-shrink: 0;
+  width: 0;
+  max-width: 0;
+  overflow: hidden;
+  border-left: 1px solid transparent;
+  background: var(--demo-surface);
+  transition:
+    width 0.2s ease,
+    max-width 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.demo-shell__sidebar--open {
+  width: min(18rem, 100vw);
+  max-width: min(18rem, 100vw);
+  border-left-color: var(--demo-border);
+}
+
+.demo-shell__sidebarInner {
+  padding: 1rem 1rem 1.25rem;
+  width: min(18rem, 100vw);
+  box-sizing: border-box;
+}
+
+.demo-shell__sidebarHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.demo-shell__sidebarHead .demo-shell__fieldLabel {
+  padding-top: 0.1rem;
+}
+
+.demo-shell__sidebarClose {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--demo-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.demo-shell__sidebarClose:hover {
+  color: var(--demo-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.demo-shell__hint--sidebarFoot {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--demo-border);
+  max-width: none;
 }
 
 .demo-tab-placeholder__title {
