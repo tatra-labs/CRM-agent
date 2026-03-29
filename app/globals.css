@@ -372,6 +372,22 @@ body {
   color: var(--demo-muted);
 }
 
+@media (max-width: 640px) {
+  .obs-trace-bar__row--filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .obs-trace-bar__field--grow {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .obs-trace-bar__select--narrow {
+    max-width: none;
+  }
+}
+
 /* Observation trace detail — Phase 2.3 (`plan/frontend_plan.md` §2.3) */
 .obs-trace-detail {
   margin-bottom: 1.5rem;
@@ -552,6 +568,42 @@ body {
 
 .obs-trace-tree__digestItem {
   margin-bottom: 0.5rem;
+}
+
+.obs-trace-tree__blockActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.obs-trace-tree__copyBtn {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.obs-trace-tree__copyBtn:hover {
+  border-color: var(--demo-accent-dim);
+  color: var(--demo-accent);
+}
+
+.obs-trace-tree__block--error {
+  padding-left: 0.5rem;
+  border-left: 3px solid #e57373;
+}
+
+.obs-trace-tree__block--retry {
+  padding-left: 0.5rem;
+  border-left: 3px solid #ffb74d;
+}
+
+.obs-trace-tree__digests--detail {
+  margin-bottom: 1rem;
 }
 
 /* Agent tab — Open in Observation shortcut (Phase 2.3) */
