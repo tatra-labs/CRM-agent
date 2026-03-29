@@ -252,6 +252,68 @@ body {
   color: var(--demo-muted);
 }
 
+/* Observation trace bar — Phase 2.2 (`plan/frontend_plan.md` §2.2) */
+.obs-trace-bar {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+}
+
+.obs-trace-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.obs-trace-bar__label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--demo-muted);
+}
+
+.obs-trace-bar__select {
+  flex: 1;
+  min-width: 12rem;
+  max-width: 28rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.875rem;
+}
+
+.obs-trace-bar__refresh {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--demo-accent);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.obs-trace-bar__refresh:hover {
+  border-color: var(--demo-accent-dim);
+}
+
+.obs-trace-bar__current {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: var(--demo-muted);
+}
+
+.obs-trace-bar__fallback {
+  margin: 0.65rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--demo-muted);
+}
+
 /* Toast — Phase 1.3 (`plan/frontend_plan.md` §1.3) */
 .demo-toast-region {
   position: fixed;

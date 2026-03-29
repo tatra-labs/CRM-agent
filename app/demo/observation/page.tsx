@@ -1,7 +1,13 @@
 import { ObservationScopePanel } from "@/components/demo/observation-scope-panel";
+import { ObservationTraceBar } from "@/components/demo/observation-trace-bar";
 import { DemoTabPlaceholder } from "@/components/demo/demo-tab-placeholder";
 
-type SearchParams = { agent?: string | string[]; trace?: string | string[] };
+type SearchParams = {
+  agent?: string | string[];
+  trace?: string | string[];
+  trace_id?: string | string[];
+  session_id?: string | string[];
+};
 
 function first(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -15,15 +21,23 @@ export default async function ObservationPage({
 }) {
   const sp = await searchParams;
   const agent = first(sp.agent);
-  const trace = first(sp.trace);
+  const traceId = first(sp.trace_id) ?? first(sp.trace);
+  const sessionId = first(sp.session_id);
   const deep =
-    agent !== undefined || trace !== undefined
-      ? ` Deep link: agent=${agent ?? "—"}, trace=${trace ?? "—"}.`
+    agent !== undefined ||
+    traceId !== undefined ||
+    sessionId !== undefined
+      ? ` Deep link: agent=${agent ?? "—"}, trace_id=${traceId ?? "—"}, session_id=${sessionId ?? "—"}.`
       : "";
 
   return (
     <>
       <ObservationScopePanel />
+      <ObservationTraceBar
+        initialAgent={agent}
+        initialTraceId={traceId}
+        initialSessionId={sessionId}
+      />
       <DemoTabPlaceholder
         title="Observation"
         description={`Trace tree and GET /api/debug/traces/:trace_id will land in Phase 10.${deep}`}
