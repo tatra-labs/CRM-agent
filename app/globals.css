@@ -1202,6 +1202,247 @@ body {
   font-size: 0.9rem;
 }
 
+/* Graph tab — Phase 9 (`plan/frontend_plan.md` §9) */
+.graph-tab {
+  padding: 0 0 2rem;
+  max-width: 52rem;
+}
+
+.graph-tab__header {
+  margin-bottom: 1.25rem;
+}
+
+.graph-tab__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.graph-tab__lead {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--demo-muted);
+}
+
+.graph-tab__inlineLink {
+  color: var(--demo-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.graph-tab__inlineLink:hover {
+  color: var(--demo-text);
+}
+
+.graph-tab__section {
+  margin-bottom: 1.75rem;
+}
+
+.graph-tab__section--explorer {
+  padding: 1rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 10px;
+  background: rgba(110, 168, 255, 0.04);
+}
+
+.graph-tab__h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--demo-border);
+  padding-bottom: 0.35rem;
+}
+
+.graph-tab__h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.graph-tab__p {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.graph-tab__p--muted {
+  color: var(--demo-muted);
+  font-size: 0.85rem;
+}
+
+.graph-tab__muted {
+  color: var(--demo-muted);
+  font-size: 0.88rem;
+}
+
+.graph-tab__tableWrap {
+  overflow-x: auto;
+  margin: 0.35rem 0 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+}
+
+.graph-tab__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.graph-tab__table th,
+.graph-tab__table td {
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  border-bottom: 1px solid var(--demo-border);
+  vertical-align: top;
+}
+
+.graph-tab__table th {
+  background: var(--demo-bg);
+  font-weight: 600;
+  color: var(--demo-muted);
+}
+
+.graph-tab__table tr:last-child td {
+  border-bottom: none;
+}
+
+.graph-tab__figure {
+  margin: 0.5rem 0 0;
+}
+
+.graph-tab__svg {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  height: auto;
+}
+
+.graph-tab__figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--demo-muted);
+  line-height: 1.45;
+}
+
+.graph-tab__explorerBlock {
+  margin-bottom: 1.25rem;
+}
+
+.graph-tab__statGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graph-tab__statCard {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  min-width: 0;
+}
+
+.graph-tab__statKey {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--demo-muted);
+  margin-bottom: 0.25rem;
+  word-break: break-word;
+}
+
+.graph-tab__statVal {
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.graph-tab__queryForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.graph-tab__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.graph-tab__label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--demo-muted);
+}
+
+.graph-tab__select {
+  max-width: 28rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.85rem;
+}
+
+.graph-tab__hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--demo-muted);
+}
+
+.graph-tab__textarea {
+  max-width: 36rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  resize: vertical;
+}
+
+.graph-tab__submit {
+  align-self: flex-start;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-accent-dim);
+  color: var(--demo-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.graph-tab__submit:hover:not(:disabled) {
+  border-color: var(--demo-accent);
+  color: var(--demo-accent);
+}
+
+.graph-tab__submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.graph-tab__queryError {
+  margin-top: 0.25rem;
+}
+
+.graph-tab__queryResult {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-bg);
+}
+
 /* Architecture tab — Phase 8 (`plan/frontend_plan.md` §8) */
 .architecture-tab {
   padding: 0 0 2rem;
