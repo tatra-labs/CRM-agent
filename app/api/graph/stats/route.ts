@@ -3,6 +3,7 @@ import neo4j from "neo4j-driver";
 
 import { resolveAuth } from "@/lib/server/auth";
 import { jsonError } from "@/lib/server/errors";
+import { ensureCrmSchema } from "@/lib/server/neo4j-crm";
 import { getNeo4jDatabaseName, getOptionalNeo4jDriver } from "@/lib/server/neo4j";
 
 import type { GraphStatsResponse } from "@/lib/types/api";
@@ -21,13 +22,20 @@ export async function GET(request: Request) {
     return NextResponse.json(body);
   }
 
+  try {
+    await ensureCrmSchema(driver);
+  } catch {
+    /* non-fatal: stats still work without DDL */
+  }
+
   const db = getNeo4jDatabaseName();
   const session = driver.session({ database: db });
   try {
     const result = await session.executeRead((tx) =>
       tx.run(`
         MATCH (n)
-        WITH labels(n)[0] AS label, count(*) AS c
+        WHERE n:Company OR n:Account OR n:AccountName
+        WITH head(labels(n)) AS label, count(*) AS c
         WHERE label IS NOT NULL
         RETURN label, c
       `),

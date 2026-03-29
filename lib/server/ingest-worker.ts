@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 
-import type { Driver } from "neo4j-driver";
 import type { PoolClient } from "pg";
 
 import {
@@ -18,77 +17,13 @@ import {
   markJobFailed,
   tryClaimJob,
 } from "@/lib/server/ingest-repository";
-import { getNeo4jDatabaseName, getOptionalNeo4jDriver } from "@/lib/server/neo4j";
-
-type SyncNeoRow = {
-  company_id: string;
-  account_row_id: string;
-  account_name: string;
-  match_key: string;
-  rank: string | null;
-  state: string | null;
-};
-
-async function mergeCompanyNode(
-  driver: Driver,
-  companyId: string,
-  name: string,
-  slug: string,
-) {
-  const db = getNeo4jDatabaseName();
-  const session = driver.session({ database: db });
-  try {
-    await session.executeWrite(async (tx) => {
-      await tx.run(
-        `
-        MERGE (c:Company {company_id: $companyId})
-        SET c.name = $name, c.slug = $slug
-        `,
-        { companyId, name, slug },
-      );
-    });
-  } finally {
-    await session.close();
-  }
-}
-
-async function flushNeo4jCrmBatch(driver: Driver, rows: SyncNeoRow[]) {
-  if (rows.length === 0) return;
-  const db = getNeo4jDatabaseName();
-  const session = driver.session({ database: db });
-  try {
-    await session.executeWrite(async (tx) => {
-      await tx.run(
-        `
-        UNWIND $rows AS row
-        MERGE (n:AccountName {company_id: row.company_id, match_key: row.match_key})
-        MERGE (a:Account {account_row_id: row.account_row_id})
-        SET a.company_id = row.company_id,
-            a.account_name = row.account_name,
-            a.match_key = row.match_key,
-            a.rank = row.rank,
-            a.state = row.state
-        WITH row, a, n
-        MATCH (c:Company {company_id: row.company_id})
-        MERGE (a)-[:BELONGS_TO]->(c)
-        MERGE (a)-[:IDENTIFIED_BY]->(n)
-        `,
-        {
-          rows: rows.map((r) => ({
-            company_id: r.company_id,
-            account_row_id: r.account_row_id,
-            account_name: r.account_name,
-            match_key: r.match_key,
-            rank: r.rank,
-            state: r.state,
-          })),
-        },
-      );
-    });
-  } finally {
-    await session.close();
-  }
-}
+import {
+  deleteAccountsForIngestJob,
+  mergeCompanyNode,
+  type CrmAccountProjection,
+  upsertCrmAccountBatch,
+} from "@/lib/server/neo4j-crm";
+import { getOptionalNeo4jDriver } from "@/lib/server/neo4j";
 
 function mapRecordsToRows(
   profile: ReturnType<typeof detectProfile>,
@@ -198,15 +133,6 @@ export async function processIngestJob(
       message:
         "Neo4j not configured (NEO4J_* env); CRM subgraph projection skipped",
     });
-  } else {
-    try {
-      await mergeCompanyNode(driver, companyId, companyName, companySlug);
-    } catch (e) {
-      warnings.push({
-        message: "Neo4j Company merge failed (rows still in Postgres)",
-        detail: String(e),
-      });
-    }
   }
 
   await client.query("BEGIN");
@@ -217,8 +143,7 @@ export async function processIngestJob(
 
     await client.query(`DELETE FROM accounts WHERE ingest_job_id = $1`, [jobId]);
 
-    const neoBatch: SyncNeoRow[] = [];
-    const batchSize = 50;
+    const crmRows: CrmAccountProjection[] = [];
 
     for (const row of mapped) {
       const ins = await client.query<{ id: string }>(
@@ -253,32 +178,43 @@ export async function processIngestJob(
       );
 
       const id = ins.rows[0]!.id;
-      neoBatch.push({
+      crmRows.push({
         company_id: companyId,
+        company_display_name: companyName,
         account_row_id: id,
+        ingest_job_id: jobId,
+        source_row_number: row.sourceRowNumber,
         account_name: row.account_name,
+        display_account_name: row.display_account_name,
         match_key: row.match_key,
+        owner: row.owner,
         rank: row.rank,
+        engagement_temperature: row.engagement_temperature,
+        last_activity: row.last_activity,
         state: row.state,
+        segment: row.segment,
+        category: row.category,
+        territory: row.territory,
+        extensions_json: JSON.stringify(row.extensions),
+        duplicate_group_id: null,
       });
-
-      if (driver && neoBatch.length >= batchSize) {
-        const chunk = neoBatch.splice(0, batchSize);
-        try {
-          await flushNeo4jCrmBatch(driver, chunk);
-        } catch (e) {
-          warnings.push({ message: "Neo4j batch upsert failed", detail: String(e) });
-        }
-      }
     }
 
     await client.query("COMMIT");
 
-    if (driver && neoBatch.length > 0) {
+    if (driver) {
       try {
-        await flushNeo4jCrmBatch(driver, neoBatch);
+        await mergeCompanyNode(driver, companyId, companyName, companySlug);
+        await deleteAccountsForIngestJob(driver, jobId);
+        const batchSize = 50;
+        for (let i = 0; i < crmRows.length; i += batchSize) {
+          await upsertCrmAccountBatch(driver, crmRows.slice(i, i + batchSize));
+        }
       } catch (e) {
-        warnings.push({ message: "Neo4j batch upsert failed", detail: String(e) });
+        warnings.push({
+          message: "Neo4j CRM projection failed",
+          detail: String(e),
+        });
       }
     }
   } catch (e) {
