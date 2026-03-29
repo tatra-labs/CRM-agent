@@ -25,6 +25,11 @@ export function getAnthropicApiKey(): string {
   return required("ANTHROPIC_API_KEY");
 }
 
+/** True when `ANTHROPIC_API_KEY` is set (for health checks; agents may still be stubbed). */
+export function isAnthropicApiKeyConfigured(): boolean {
+  return Boolean(optional("ANTHROPIC_API_KEY"));
+}
+
 /** Supabase — URL + keys for client/admin APIs; prefer DATABASE_URL for raw SQL from API routes. */
 export function getSupabaseConfig() {
   return {

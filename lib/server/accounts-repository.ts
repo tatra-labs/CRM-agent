@@ -11,6 +11,11 @@ const LEGACY_COMPANY_SLUG: Record<"a" | "b", string> = {
 };
 
 export type ListAccountsParams = {
+  /**
+   * `null` = no company filter (all rows).
+   * `[]` = explicit filter that matches no companies → empty result (`WHERE FALSE`).
+   * Non-empty = union filter over `company_id` (already validated against `companies`).
+   */
   companyIds: string[] | null;
   legacyCompany?: "a" | "b" | "all";
   legacySlugs: string[] | null;
@@ -71,10 +76,14 @@ export async function listAccounts(
   const values: unknown[] = [];
   let p = 1;
 
-  if (params.companyIds && params.companyIds.length > 0) {
-    conditions.push(`a.company_id = ANY($${p}::uuid[])`);
-    values.push(params.companyIds);
-    p += 1;
+  if (params.companyIds !== null) {
+    if (params.companyIds.length === 0) {
+      conditions.push(`FALSE`);
+    } else {
+      conditions.push(`a.company_id = ANY($${p}::uuid[])`);
+      values.push(params.companyIds);
+      p += 1;
+    }
   } else if (params.legacySlugs && params.legacySlugs.length > 0) {
     conditions.push(`c.slug = ANY($${p}::text[])`);
     values.push(params.legacySlugs);

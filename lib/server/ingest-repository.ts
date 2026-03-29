@@ -91,6 +91,23 @@ export async function listIngestJobs(
   }));
 }
 
+/** Return job to queue when Redis per-job lease could not be acquired (`plan/backend_plan.md` §10). */
+export async function revertJobToQueued(
+  client: PoolClient,
+  jobId: string,
+): Promise<boolean> {
+  const r = await client.query(
+    `
+    UPDATE ingest_jobs
+    SET status = 'queued', stage = null, updated_at = now()
+    WHERE id = $1 AND status = 'processing'
+    RETURNING id
+    `,
+    [jobId],
+  );
+  return r.rows.length > 0;
+}
+
 /** Returns the job row when status was `queued` and is now `processing`. */
 export async function tryClaimJob(
   client: PoolClient,

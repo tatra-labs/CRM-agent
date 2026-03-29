@@ -5,6 +5,7 @@ import { listAccounts } from "@/lib/server/accounts-repository";
 import { resolveAuth } from "@/lib/server/auth";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
+import { resolveAccountsCompanyIdsFilter } from "@/lib/server/session-scope";
 
 import type { AccountsListResponse } from "@/lib/types/api";
 
@@ -61,7 +62,8 @@ export async function GET(request: NextRequest) {
   const state = sp.get("state") ?? undefined;
   const rank = sp.get("rank") ?? undefined;
 
-  const companyIds = parseCommaUuids(sp.get("company_ids"));
+  const companyIdsParamPresent = sp.has("company_ids");
+  const parsedCompanyIds = parseCommaUuids(sp.get("company_ids"));
   const legacySlugs = parseCommaSlugs(sp.get("companies"));
   const companyRaw = sp.get("company");
   const legacyCompany =
@@ -71,6 +73,20 @@ export async function GET(request: NextRequest) {
 
   const client = await pool.connect();
   try {
+    const filter = await resolveAccountsCompanyIdsFilter(client, {
+      paramPresent: companyIdsParamPresent,
+      parsedUuids: parsedCompanyIds,
+    });
+
+    let companyIds: string[] | null = null;
+    if (filter.mode === "all") {
+      companyIds = null;
+    } else if (filter.mode === "none") {
+      companyIds = [];
+    } else {
+      companyIds = filter.ids;
+    }
+
     const { rows, total } = await listAccounts(client, {
       companyIds,
       legacyCompany,

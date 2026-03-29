@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { getOptionalDatabaseUrl } from "@/lib/env";
+import {
+  isAnthropicApiKeyConfigured,
+  isLangfuseConfigured,
+  isNeo4jConfigured,
+  isUpstashRedisConfigured,
+  getOptionalDatabaseUrl,
+} from "@/lib/env";
 import { getPool } from "@/lib/server/db";
 
 import type { HealthResponse } from "@/lib/types/api";
@@ -28,6 +34,10 @@ export async function GET(): Promise<NextResponse<HealthResponse>> {
     ok: true,
     version: packageJson.version,
     database,
+    anthropic_configured: isAnthropicApiKeyConfigured(),
+    neo4j_configured: isNeo4jConfigured(),
+    redis_configured: isUpstashRedisConfigured(),
+    langfuse_configured: isLangfuseConfigured(),
   };
   return NextResponse.json(body);
 }

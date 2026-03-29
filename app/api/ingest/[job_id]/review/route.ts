@@ -11,6 +11,7 @@ import {
 import { processIngestJob } from "@/lib/server/ingest-worker";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const uuidParam = z.string().uuid();
 

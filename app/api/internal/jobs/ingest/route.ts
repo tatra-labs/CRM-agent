@@ -3,6 +3,11 @@ import { z } from "zod";
 
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
+import {
+  getOptionalRedis,
+  releaseGlobalIngestWorkerLock,
+  tryAcquireGlobalIngestWorkerLock,
+} from "@/lib/server/ingest-redis";
 import { verifyInternalSecret } from "@/lib/server/internal-auth";
 import {
   processIngestJob,
@@ -33,6 +38,8 @@ async function handleIngestWorker(request: Request) {
   }
 
   const client = await pool.connect();
+  const redis = getOptionalRedis();
+  let globalLock = false;
   try {
     if (jobIdParse?.success) {
       const result = await processIngestJob(client, jobIdParse.data);
@@ -45,6 +52,17 @@ async function handleIngestWorker(request: Request) {
       });
     }
 
+    if (redis) {
+      globalLock = await tryAcquireGlobalIngestWorkerLock(redis, 55);
+      if (!globalLock) {
+        return NextResponse.json({
+          processed: false,
+          skipped: true,
+          reason: "global_worker_lock_held",
+        });
+      }
+    }
+
     const next = await processNextQueuedJob(client);
     return NextResponse.json({
       processed: next.processed,
@@ -52,6 +70,9 @@ async function handleIngestWorker(request: Request) {
       job_id: next.jobId,
     });
   } finally {
+    if (globalLock && redis) {
+      await releaseGlobalIngestWorkerLock(redis).catch(() => {});
+    }
     client.release();
   }
 }

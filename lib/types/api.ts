@@ -317,6 +317,11 @@ export const healthResponseSchema = z.object({
   version: z.string().optional(),
   /** True when `DATABASE_URL` is set and a simple query succeeded. */
   database: z.boolean().optional(),
+  /** Optional integration flags (`plan/backend_plan.md` §1 / §12). */
+  anthropic_configured: z.boolean().optional(),
+  neo4j_configured: z.boolean().optional(),
+  redis_configured: z.boolean().optional(),
+  langfuse_configured: z.boolean().optional(),
 });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

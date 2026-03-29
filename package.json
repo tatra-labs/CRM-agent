@@ -15,6 +15,7 @@
     "test:e2e:install": "playwright install chromium"
   },
   "dependencies": {
+    "@upstash/redis": "^1.37.0",
     "csv-parse": "^6.2.1",
     "neo4j-driver": "^6.0.1",
     "next": "^15.1.0",

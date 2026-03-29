@@ -18,11 +18,17 @@ import {
   replaceStubIngestMetadata,
 } from "@/lib/server/ingest-mapping-repository";
 import {
+  getOptionalRedis,
+  releaseIngestJobLease,
+  tryAcquireIngestJobLease,
+} from "@/lib/server/ingest-redis";
+import {
   findNextQueuedJobId,
   getIngestJob,
   markJobAwaitingReview,
   markJobComplete,
   markJobFailed,
+  revertJobToQueued,
   tryClaimJob,
 } from "@/lib/server/ingest-repository";
 import {
@@ -85,15 +91,41 @@ function mapRecordsToRows(
   return out;
 }
 
-export async function processIngestJob(
-  client: PoolClient,
-  jobId: string,
-): Promise<{
+type IngestJobResult = {
   ok: boolean;
   skipped?: boolean;
   error?: string;
   awaiting_review?: boolean;
-}> {
+};
+
+/** Per-job Redis lease — optional (`plan/backend_plan.md` §10). */
+async function withIngestJobLease(
+  client: PoolClient,
+  jobId: string,
+  run: () => Promise<IngestJobResult>,
+): Promise<IngestJobResult> {
+  const redis = getOptionalRedis();
+  let leaseHeld = false;
+  if (redis) {
+    leaseHeld = await tryAcquireIngestJobLease(redis, jobId, 300);
+    if (!leaseHeld) {
+      await revertJobToQueued(client, jobId);
+      return { ok: true, skipped: true, error: "ingest_lease_held" };
+    }
+  }
+  try {
+    return await run();
+  } finally {
+    if (leaseHeld && redis) {
+      await releaseIngestJobLease(redis, jobId).catch(() => {});
+    }
+  }
+}
+
+export async function processIngestJob(
+  client: PoolClient,
+  jobId: string,
+): Promise<IngestJobResult> {
   const claimed = await tryClaimJob(client, jobId);
   if (!claimed) {
     const existing = await getIngestJob(client, jobId);
@@ -101,6 +133,7 @@ export async function processIngestJob(
     return { ok: true, skipped: true };
   }
 
+  return withIngestJobLease(client, jobId, async () => {
   const job = claimed;
   const storagePath = job.storage_path;
   if (!storagePath) {
@@ -310,6 +343,7 @@ export async function processIngestJob(
 
   await markJobComplete(client, jobId, mapped.length, warnings);
   return { ok: true };
+  });
 }
 
 export async function processNextQueuedJob(
