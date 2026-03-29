@@ -11,6 +11,8 @@ Tests **mock** `GET /api/companies` and `GET /api/accounts` in the browser so th
 
 Playwright starts Next.js on **port 3050** (see `playwright.config.ts`) so a separate `npm run dev` on **3000** does not block the suite.
 
+**CI:** GitHub Actions runs the same tests (`.github/workflows/ci.yml`) with `CI=true` after lint, typecheck, and `next build`.
+
 ---
 
 ## Manual QA script

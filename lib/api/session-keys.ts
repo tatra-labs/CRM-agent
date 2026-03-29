@@ -15,7 +15,8 @@ export const SESSION_STORAGE_KEYS = {
   /** `"true"` \| `"false"` — accessible companies right sidebar expanded. */
   sidebarCompaniesOpen: "tatra_sidebar_companies_open",
   agent1History: "agent1_history",
-  agent2Sessions: "agent2_sessions",
+  /** localStorage — must match `lib/demo/agent2-sessions.ts` (`tatra_agent2_sessions`). */
+  agent2Sessions: "tatra_agent2_sessions",
   lastTracePayload: "last_trace_payload",
   /** JSON `string[]` — recent ingest `job_id`s when `GET /api/ingest` is unavailable (`plan/frontend_plan.md` §5.1). */
   ingestJobIdsFallback: "tatra_ingest_job_ids_fallback",

@@ -1,9 +1,10 @@
 /**
  * Agent 2 sidebar session list — `plan/frontend_plan.md` §7.1 (localStorage).
  */
+import { SESSION_STORAGE_KEYS } from "@/lib/api/session-keys";
 import type { CompanyId } from "@/lib/types/api";
 
-const LS_KEY = "tatra_agent2_sessions";
+const LS_KEY = SESSION_STORAGE_KEYS.agent2Sessions;
 const MAX_ITEMS = 50;
 
 export type Agent2SessionMeta = {
