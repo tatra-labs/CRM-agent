@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ApiRequestError } from "@/lib/api/client";
-import { fetchDebugTraceDetail } from "@/lib/api/debug-traces";
+import { ObservationTraceTree } from "@/components/demo/observation-trace-tree";
 import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
 import { useTraceRegistry } from "@/components/demo/trace-registry-provider";
+import { ApiRequestError } from "@/lib/api/client";
+import { fetchDebugTraceDetail } from "@/lib/api/debug-traces";
 import { labelForCompanyId } from "@/lib/demo/company-scope";
 import type { CompanyId, DebugTraceDetail, TraceEnvelope } from "@/lib/types/api";
 
@@ -23,17 +25,22 @@ function langfuseFromDetail(d: DebugTraceDetail): string | null {
 }
 
 type Props = {
-  traceId?: string;
-  agent?: string;
-  sessionId?: string;
+  searchQuery: string;
 };
 
 /**
- * Loads `GET /api/debug/traces/:trace_id` when `traceId` is set; falls back to
- * embedded `trace` from the registry when the response matches `last_trace_payload`
- * (`plan/frontend_plan.md` §2.3).
+ * Loads `GET /api/debug/traces/:trace_id` when `trace_id` is in the URL; falls back
+ * to embedded `trace` from the registry (`plan/frontend_plan.md` §10.2–10.4).
  */
-export function ObservationTraceDetail({ traceId, agent, sessionId }: Props) {
+export function ObservationTraceDetail({ searchQuery }: Props) {
+  const searchParams = useSearchParams();
+  const traceId =
+    searchParams.get("trace_id") ??
+    searchParams.get("trace") ??
+    undefined;
+  const agent = searchParams.get("agent") ?? undefined;
+  const sessionId = searchParams.get("session_id") ?? undefined;
+
   const { companies } = useDemoCompanies();
   const { lastEmbeddedTrace } = useTraceRegistry();
   const embeddedRef = useRef(lastEmbeddedTrace);
@@ -89,12 +96,30 @@ export function ObservationTraceDetail({ traceId, agent, sessionId }: Props) {
     };
   }, [traceId]);
 
+  const exportPayload = useMemo(() => {
+    if (detail) return detail;
+    if (embeddedFallback) return { embedded_trace: embeddedFallback };
+    return null;
+  }, [detail, embeddedFallback]);
+
+  const downloadJson = useCallback(() => {
+    if (!exportPayload) return;
+    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+      type: "application/json",
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `trace-${traceId ?? "export"}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }, [exportPayload, traceId]);
+
   if (!traceId) {
     return (
       <section className="obs-trace-detail" aria-label="Trace detail">
         <p className="obs-trace-detail__hint">
           Add <code className="demo-shell__code">trace_id</code> to the URL, or
-          pick a run from the list above — for example{" "}
+          pick a run from the list — for example{" "}
           <code className="demo-shell__code">
             /demo/observation?trace_id=…&amp;agent=1
           </code>
@@ -108,7 +133,18 @@ export function ObservationTraceDetail({ traceId, agent, sessionId }: Props) {
 
   return (
     <section className="obs-trace-detail" aria-label="Trace detail">
-      <h2 className="obs-trace-detail__title">Trace metadata</h2>
+      <div className="obs-trace-detail__head">
+        <h2 className="obs-trace-detail__title">Trace metadata</h2>
+        {exportPayload ? (
+          <button
+            type="button"
+            className="obs-trace-detail__export"
+            onClick={downloadJson}
+          >
+            Export JSON
+          </button>
+        ) : null}
+      </div>
 
       {(agent || sessionId) && (
         <dl className="obs-trace-detail__dl obs-trace-detail__dl--link">
@@ -254,11 +290,11 @@ export function ObservationTraceDetail({ traceId, agent, sessionId }: Props) {
         </dl>
       ) : null}
 
-      {detail ? (
-        <p className="obs-trace-detail__phase10">
-          Full tree (LangGraph, model calls, tools) ships in Phase 10.
-        </p>
-      ) : null}
+      <ObservationTraceTree
+        detail={detail}
+        embedded={!detail ? embeddedFallback : null}
+        searchQuery={searchQuery}
+      />
     </section>
   );
 }

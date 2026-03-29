@@ -252,6 +252,30 @@ body {
   color: var(--demo-muted);
 }
 
+/* Observation tab — Phase 10 (`plan/frontend_plan.md` §10) */
+.obs-tab__header {
+  margin-bottom: 1.25rem;
+}
+
+.obs-tab__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.obs-tab__lead {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+}
+
+.obs-tab__loading {
+  padding: 1rem 0;
+  color: var(--demo-muted);
+  font-size: 0.9rem;
+}
+
 /* Observation trace bar — Phase 2.2 (`plan/frontend_plan.md` §2.2) */
 .obs-trace-bar {
   margin-bottom: 1.5rem;
@@ -266,6 +290,40 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+.obs-trace-bar__row--filters {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--demo-border);
+}
+
+.obs-trace-bar__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.obs-trace-bar__field--grow {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.obs-trace-bar__search {
+  width: 100%;
+  max-width: 28rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.875rem;
+}
+
+.obs-trace-bar__select--narrow {
+  max-width: 14rem;
+  min-width: 10rem;
 }
 
 .obs-trace-bar__label {
@@ -323,10 +381,34 @@ body {
   background: var(--demo-surface);
 }
 
+.obs-trace-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
 .obs-trace-detail__title {
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: 1rem;
   font-weight: 600;
+}
+
+.obs-trace-detail__export {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--demo-accent);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.obs-trace-detail__export:hover {
+  border-color: var(--demo-accent-dim);
 }
 
 .obs-trace-detail__hint {
@@ -385,10 +467,91 @@ body {
   color: var(--demo-accent);
 }
 
-.obs-trace-detail__phase10 {
-  margin: 0.75rem 0 0;
-  font-size: 0.8rem;
+/* Observation trace tree — Phase 10 */
+.obs-trace-tree {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--demo-border);
+}
+
+.obs-trace-tree__title {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.obs-trace-tree__sections {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.obs-trace-tree__block {
+  min-width: 0;
+}
+
+.obs-trace-tree__blockHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.obs-trace-tree__blockLabel {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--demo-muted);
+}
+
+.obs-trace-tree__drawerBtn {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: var(--demo-bg);
+  color: var(--demo-accent);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.obs-trace-tree__drawerBtn:hover {
+  border-color: var(--demo-accent-dim);
+}
+
+.obs-trace-tree__muted {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--demo-muted);
+}
+
+.obs-trace-tree__embedded {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--demo-border);
+  border-radius: 8px;
+  background: rgba(110, 168, 255, 0.04);
+}
+
+.obs-trace-tree__h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.obs-trace-tree__digests {
+  margin-bottom: 0.75rem;
+}
+
+.obs-trace-tree__digestList {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.obs-trace-tree__digestItem {
+  margin-bottom: 0.5rem;
 }
 
 /* Agent tab — Open in Observation shortcut (Phase 2.3) */
