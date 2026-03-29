@@ -38,12 +38,6 @@ export type DemoSettingsContextValue = {
    * (`doc/backend-design.md` §2.5).
    */
   getSessionCompanyScopeForApi: () => CompanyId[];
-  /**
-   * Optional display string when the server exposes resolved tenant (e.g. `GET /api/me`).
-   * Not wired until backend adds it.
-   */
-  resolvedTenantLabel: string | null;
-  setResolvedTenantLabel: (label: string | null) => void;
 };
 
 export const DemoSettingsContext =
@@ -98,10 +92,6 @@ export function DemoSettingsProvider({ children }: { children: ReactNode }) {
   const [lockedSession, setLockedSession] = useState<ChatSessionLock | null>(
     null,
   );
-  const [resolvedTenantLabel, setResolvedTenantLabel] = useState<
-    string | null
-  >(null);
-
   useEffect(() => {
     setAccessibleCompaniesState(readAccessibleFromStorage());
     setLockedSession(readLockFromStorage());
@@ -171,8 +161,6 @@ export function DemoSettingsProvider({ children }: { children: ReactNode }) {
       endSessionLock,
       isScopeLocked: lockedSession !== null,
       getSessionCompanyScopeForApi,
-      resolvedTenantLabel,
-      setResolvedTenantLabel,
     }),
     [
       accessibleCompanies,
@@ -182,7 +170,6 @@ export function DemoSettingsProvider({ children }: { children: ReactNode }) {
       beginSessionLock,
       endSessionLock,
       getSessionCompanyScopeForApi,
-      resolvedTenantLabel,
     ],
   );
 

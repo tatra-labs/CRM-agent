@@ -2,9 +2,8 @@ import type { PoolClient } from "pg";
 
 import type { CompanyRecord } from "@/lib/types/api";
 
-export async function listCompaniesForTenant(
+export async function listCompanies(
   client: PoolClient,
-  tenantId: string,
 ): Promise<CompanyRecord[]> {
   const r = await client.query<{
     id: string;
@@ -13,9 +12,7 @@ export async function listCompaniesForTenant(
   }>(
     `SELECT id, name, created_at
      FROM companies
-     WHERE tenant_id = $1
      ORDER BY name ASC`,
-    [tenantId],
   );
   return r.rows.map((row) => ({
     id: row.id,

@@ -104,7 +104,7 @@ export function DatabaseTab() {
         <p className="database-tab__scopeWarn" role="status">
           No companies in scope — request omits{" "}
           <code className="demo-shell__code">company_ids</code> (backend may
-          return tenant-wide rows).
+          return unscoped rows).
         </p>
       ) : null}
 

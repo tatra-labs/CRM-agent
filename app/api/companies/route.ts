@@ -1,26 +1,22 @@
 import { NextResponse } from "next/server";
 
-import { listCompaniesForTenant } from "@/lib/server/companies-repository";
+import { resolveAuth } from "@/lib/server/auth";
+import { listCompanies } from "@/lib/server/companies-repository";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
-import { resolveTenant } from "@/lib/server/tenant";
 
 import type { CompaniesListResponse } from "@/lib/types/api";
 
 export const runtime = "nodejs";
 
 /**
- * Lists tenant-scoped companies (logical CSV sources). Populated as ingest jobs
- * create or attach rows (`doc/backend-design.md` §4.2b).
+ * Lists logical companies (CSV sources). Populated as ingest jobs add rows
+ * (`doc/backend-design.md` §4.2b).
  */
 export async function GET(request: Request) {
-  const tenant = await resolveTenant(request);
-  if (!tenant.ok) {
-    return jsonError(
-      tenant.status,
-      tenant.status === 401 ? "UNAUTHORIZED" : "SERVICE_UNAVAILABLE",
-      tenant.message,
-    );
+  const auth = await resolveAuth(request);
+  if (!auth.ok) {
+    return jsonError(auth.status, "UNAUTHORIZED", auth.message);
   }
 
   const pool = getPool();
@@ -31,7 +27,7 @@ export async function GET(request: Request) {
 
   const client = await pool.connect();
   try {
-    const data = await listCompaniesForTenant(client, tenant.tenantId);
+    const data = await listCompanies(client);
     const body: CompaniesListResponse = { data };
     return NextResponse.json(body);
   } finally {

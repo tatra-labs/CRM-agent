@@ -32,10 +32,10 @@ export const toolResultDigestSchema = z.object({
 export type ToolResultDigest = z.infer<typeof toolResultDigestSchema>;
 
 // -----------------------------------------------------------------------------
-// Companies (`doc/backend-design.md` §4.2b) — tenant-scoped, grows with ingest
+// Companies (`doc/backend-design.md` §4.2b) — grows with ingest
 // -----------------------------------------------------------------------------
 
-/** Stable id for a logical company (CSV source) under the tenant. */
+/** Stable id for a logical company (CSV source). */
 export const companyIdSchema = z.string().uuid();
 
 export type CompanyId = z.infer<typeof companyIdSchema>;
@@ -264,7 +264,6 @@ export type ChatHistoryResponse = z.infer<typeof chatHistoryResponseSchema>;
 export const debugTraceDetailSchema = z
   .object({
     trace_id: z.string(),
-    tenant_id: z.string().optional(),
     route: z.string().optional(),
     session_id: z.string().optional(),
     session_company_scope: sessionCompanyScopeSchema.optional(),

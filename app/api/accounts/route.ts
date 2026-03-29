@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { jsonError } from "@/lib/server/errors";
 import { listAccounts } from "@/lib/server/accounts-repository";
+import { resolveAuth } from "@/lib/server/auth";
+import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
-import { resolveTenant } from "@/lib/server/tenant";
 
 import type { AccountsListResponse } from "@/lib/types/api";
 
@@ -32,13 +32,9 @@ function parseCommaSlugs(raw: string | null): string[] | null {
 }
 
 export async function GET(request: NextRequest) {
-  const tenant = await resolveTenant(request);
-  if (!tenant.ok) {
-    return jsonError(
-      tenant.status,
-      tenant.status === 401 ? "UNAUTHORIZED" : "SERVICE_UNAVAILABLE",
-      tenant.message,
-    );
+  const auth = await resolveAuth(request);
+  if (!auth.ok) {
+    return jsonError(auth.status, "UNAUTHORIZED", auth.message);
   }
 
   const pool = getPool();
@@ -76,7 +72,6 @@ export async function GET(request: NextRequest) {
   const client = await pool.connect();
   try {
     const { rows, total } = await listAccounts(client, {
-      tenantId: tenant.tenantId,
       companyIds,
       legacyCompany,
       legacySlugs,

@@ -28,7 +28,7 @@ export function ArchitectureTab() {
           Canonical field identifiers for APIs and agents. Physical columns stay
           flexible (e.g. <code className="demo-shell__code">rank</code> is{" "}
           <code className="demo-shell__code">text</code> — scales differ by
-          tenant; see field metadata per ingest).
+          company; see field metadata per ingest).
         </p>
         <div className="architecture-tab__tableWrap">
           <table className="architecture-tab__table">
@@ -201,7 +201,7 @@ export function ArchitectureTab() {
         </h2>
         <p className="architecture-tab__p">
           The LLM does not emit arbitrary SQL or Cypher. Tools use structured
-          parameters; builders enforce tenant + company scope and read-only access.
+          parameters; builders enforce company scope and read-only access.
         </p>
         <div className="architecture-tab__tableWrap">
           <table className="architecture-tab__table">

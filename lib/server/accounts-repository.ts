@@ -11,12 +11,8 @@ const LEGACY_COMPANY_SLUG: Record<"a" | "b", string> = {
 };
 
 export type ListAccountsParams = {
-  tenantId: string;
-  /** Parsed UUIDs from `company_ids` query (union). */
   companyIds: string[] | null;
-  /** `company` from query: a | b | all */
   legacyCompany?: "a" | "b" | "all";
-  /** Deprecated comma-separated slugs */
   legacySlugs: string[] | null;
   limit: number;
   offset: number;
@@ -70,10 +66,10 @@ export async function listAccounts(
   client: PoolClient,
   params: ListAccountsParams,
 ): Promise<{ rows: AccountRow[]; total: number }> {
-  const { tenantId, limit, offset } = params;
-  const conditions: string[] = ["c.tenant_id = $1"];
-  const values: unknown[] = [tenantId];
-  let p = 2;
+  const { limit, offset } = params;
+  const conditions: string[] = ["TRUE"];
+  const values: unknown[] = [];
+  let p = 1;
 
   if (params.companyIds && params.companyIds.length > 0) {
     conditions.push(`a.company_id = ANY($${p}::uuid[])`);
@@ -129,9 +125,10 @@ export async function listAccounts(
       a.field_metadata_snapshot,
       a.created_at,
       a.updated_at,
-      NULL::text AS source_filename
+      ij.filename AS source_filename
     FROM accounts a
     INNER JOIN companies c ON c.id = a.company_id
+    LEFT JOIN ingest_jobs ij ON ij.id = a.ingest_job_id
     WHERE ${whereSql}
     ORDER BY a.account_name ASC
     LIMIT $${p}
@@ -149,7 +146,6 @@ export async function listAccounts(
   };
 }
 
-/** Resolve legacy `company` query param to slug (internal). */
 export function legacyCompanySlug(
   legacy: "a" | "b" | "all" | undefined,
 ): string | null {

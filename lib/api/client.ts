@@ -48,7 +48,7 @@ export type ApiFetchOptions<T> = RequestInit & {
 
 /**
  * Typed fetch for Tatra API routes. Same-origin assessment UI does not send
- * `Authorization` from the browser; tenant/session is handled server-side
+ * `Authorization` from the browser; optional API key and company scope are server-side
  * (`doc/backend-design.md` §2.1).
  */
 export async function apiFetch<T>(

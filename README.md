@@ -83,7 +83,7 @@ Full template with comments: **`.env.example`**.
 | `/demo/observation` | Trace tree, filters, export |
 | `/demo/docs` | Index of repo doc paths |
 
-The shell loads **`GET /api/companies`** and persists **accessible companies** (session scope for ask/chat and accounts). The browser does **not** send `Authorization`; tenant is resolved **server-side** (`doc/backend-design.md` §2.1).
+The shell loads **`GET /api/companies`** and persists **accessible companies** (session scope for ask/chat and accounts). The browser does **not** send `Authorization` for assessment flows; optional **`TATRA_API_KEY`** and **`session_company_scope`** validation are **server-side** (`doc/backend-design.md` §2.1).
 
 ---
 
