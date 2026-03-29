@@ -4,23 +4,27 @@ import type { CompanyId } from "@/lib/types/api";
 
 /**
  * Persists frozen `session_company_scope` for Agent 2 (`doc/backend-design.md` §2.5).
- * Used when `POST /api/chat` is wired; table created in `003_postgres_metadata.sql`.
+ * Table: `003_postgres_metadata.sql` — scope is immutable after first insert.
  */
-export async function upsertChatSessionScope(
+export async function insertChatSession(
   client: PoolClient,
   sessionId: string,
   scope: CompanyId[],
-): Promise<void> {
-  await client.query(
-    `
-    INSERT INTO chat_sessions (session_id, session_company_scope, updated_at)
-    VALUES ($1, $2::jsonb, now())
-    ON CONFLICT (session_id) DO UPDATE SET
-      session_company_scope = EXCLUDED.session_company_scope,
-      updated_at = now()
-    `,
-    [sessionId, JSON.stringify(scope)],
-  );
+): Promise<"inserted" | "already_exists"> {
+  try {
+    await client.query(
+      `
+      INSERT INTO chat_sessions (session_id, session_company_scope, updated_at)
+      VALUES ($1, $2::jsonb, now())
+      `,
+      [sessionId, JSON.stringify(scope)],
+    );
+    return "inserted";
+  } catch (e: unknown) {
+    const code = (e as { code?: string })?.code;
+    if (code === "23505") return "already_exists";
+    throw e;
+  }
 }
 
 export async function getChatSessionScope(
