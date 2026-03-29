@@ -153,7 +153,14 @@ export function ObservationTraceBar({
       </div>
       {currentTrace ? (
         <p className="obs-trace-bar__current">
-          URL: <code className="demo-shell__code">trace_id={currentTrace}</code>
+          URL:{" "}
+          {initialAgent ? (
+            <>
+              <code className="demo-shell__code">agent={initialAgent}</code>
+              {" · "}
+            </>
+          ) : null}
+          <code className="demo-shell__code">trace_id={currentTrace}</code>
           {initialSessionId ? (
             <>
               {" "}

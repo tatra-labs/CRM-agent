@@ -314,6 +314,113 @@ body {
   color: var(--demo-muted);
 }
 
+/* Observation trace detail — Phase 2.3 (`plan/frontend_plan.md` §2.3) */
+.obs-trace-detail {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+}
+
+.obs-trace-detail__title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.obs-trace-detail__hint {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+}
+
+.obs-trace-detail__loading {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--demo-muted);
+}
+
+.obs-trace-detail__error {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: #f0a8a8;
+}
+
+.obs-trace-detail__fallback-note {
+  color: var(--demo-muted);
+}
+
+.obs-trace-detail__dl {
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+  font-size: 0.875rem;
+}
+
+.obs-trace-detail__dl--link {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--demo-border);
+}
+
+.obs-trace-detail__dl dt {
+  color: var(--demo-muted);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.obs-trace-detail__dl dd {
+  margin: 0.15rem 0 0;
+  word-break: break-word;
+}
+
+.obs-trace-detail__pre {
+  white-space: pre-wrap;
+}
+
+.obs-trace-detail__external {
+  color: var(--demo-accent);
+}
+
+.obs-trace-detail__phase10 {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: var(--demo-muted);
+}
+
+/* Agent tab — Open in Observation shortcut (Phase 2.3) */
+.agent-obs-shortcut {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  font-size: 0.875rem;
+}
+
+.agent-obs-shortcut--empty {
+  color: var(--demo-muted);
+  line-height: 1.45;
+}
+
+.agent-obs-shortcut__link {
+  color: var(--demo-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.agent-obs-shortcut__link:hover {
+  text-decoration: underline;
+}
+
+.agent-obs-shortcut__muted {
+  color: var(--demo-muted);
+  font-size: 0.8rem;
+}
+
 /* Toast — Phase 1.3 (`plan/frontend_plan.md` §1.3) */
 .demo-toast-region {
   position: fixed;

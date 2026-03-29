@@ -1,5 +1,6 @@
 import { ObservationScopePanel } from "@/components/demo/observation-scope-panel";
 import { ObservationTraceBar } from "@/components/demo/observation-trace-bar";
+import { ObservationTraceDetail } from "@/components/demo/observation-trace-detail";
 import { DemoTabPlaceholder } from "@/components/demo/demo-tab-placeholder";
 
 type SearchParams = {
@@ -38,9 +39,14 @@ export default async function ObservationPage({
         initialTraceId={traceId}
         initialSessionId={sessionId}
       />
+      <ObservationTraceDetail
+        traceId={traceId}
+        agent={agent}
+        sessionId={sessionId}
+      />
       <DemoTabPlaceholder
         title="Observation"
-        description={`Trace tree and GET /api/debug/traces/:trace_id will land in Phase 10.${deep}`}
+        description={`Interactive trace tree lands in Phase 10.${deep}`}
       />
     </>
   );
