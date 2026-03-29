@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useToast } from "@/components/demo/toast-provider";
 import {
@@ -34,7 +34,7 @@ function isBadgeStatus(s: string): s is IngestJobStatus["status"] {
   return (BADGE_STATUSES as readonly string[]).includes(s);
 }
 
-function isTerminal(status: IngestJobStatus["status"]): boolean {
+function isTerminal(status: string): boolean {
   return status === "complete" || status === "failed";
 }
 
@@ -105,8 +105,22 @@ function IngestStepper({ status }: { status: IngestJobStatus | null }) {
   );
 }
 
+function toastIngestApiError(err: unknown, showToast: ReturnType<typeof useToast>["showToast"]) {
+  if (err instanceof ApiRequestError && err.status === 422) {
+    showToast(
+      `Mapping / validation failed (422): ${err.message}`,
+      "error",
+    );
+    return;
+  }
+  const msg =
+    err instanceof ApiRequestError ? err.message : String(err);
+  showToast(msg, "error");
+}
+
 export function IngestionTab() {
   const { showToast } = useToast();
+  const ingestPrevStatusRef = useRef<string | null>(null);
   const [jobs, setJobs] = useState<IngestJobSummary[]>([]);
   const [listFromFallback, setListFromFallback] = useState(false);
   const [listLoading, setListLoading] = useState(true);
@@ -156,6 +170,10 @@ export function IngestionTab() {
   }, [selectedJobId]);
 
   useEffect(() => {
+    ingestPrevStatusRef.current = null;
+  }, [selectedJobId]);
+
+  useEffect(() => {
     if (!selectedJobId) {
       setJobStatus(null);
       setStatusError(null);
@@ -169,6 +187,19 @@ export function IngestionTab() {
       try {
         const st = await fetchIngestStatus(selectedJobId);
         if (cancelled) return;
+        const prev = ingestPrevStatusRef.current;
+        ingestPrevStatusRef.current = st.status;
+        if (
+          prev !== null &&
+          !isTerminal(prev) &&
+          isTerminal(st.status)
+        ) {
+          if (st.status === "complete") {
+            showToast("Ingest complete.", "success");
+          } else if (st.status === "failed") {
+            showToast("Ingest failed.", "error");
+          }
+        }
         setJobStatus(st);
         setStatusError(null);
         if (isTerminal(st.status)) {
@@ -192,7 +223,7 @@ export function IngestionTab() {
       cancelled = true;
       if (pollRef.id) clearInterval(pollRef.id);
     };
-  }, [selectedJobId, loadList]);
+  }, [selectedJobId, loadList, showToast]);
 
   const onUpload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,9 +241,7 @@ export function IngestionTab() {
       setSelectedJobId(res.job_id);
       await loadList();
     } catch (err) {
-      const msg =
-        err instanceof ApiRequestError ? err.message : String(err);
-      showToast(msg, "error");
+      toastIngestApiError(err, showToast);
     } finally {
       setUploading(false);
     }
@@ -238,9 +267,7 @@ export function IngestionTab() {
       void loadList();
     } catch (err) {
       setReviewError(err);
-      const msg =
-        err instanceof ApiRequestError ? err.message : String(err);
-      showToast(msg, "error");
+      toastIngestApiError(err, showToast);
     } finally {
       setReviewBusy(false);
     }

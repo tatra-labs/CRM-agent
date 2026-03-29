@@ -105,7 +105,7 @@ export function ObservationTraceTree({
       try {
         const text = safeStringify(data);
         await navigator.clipboard.writeText(text);
-        showToast(`Copied ${label} to clipboard`, "info");
+        showToast(`Copied ${label} to clipboard`, "success");
       } catch {
         showToast("Could not copy to clipboard", "error");
       }

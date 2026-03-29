@@ -208,6 +208,7 @@ export function JsonCollapse({
 }: JsonCollapseProps) {
   const [open, setOpen] = useState(defaultOpen);
   const seen = new WeakSet<object>();
+  const bodyId = useId();
 
   return (
     <div className="json-collapse">
@@ -215,15 +216,14 @@ export function JsonCollapse({
         type="button"
         className="json-collapse__rootToggle"
         aria-expanded={open}
+        aria-controls={bodyId}
         onClick={() => setOpen((o) => !o)}
       >
         {open ? "▼" : "▶"} {label}
       </button>
-      {open ? (
-        <div className="json-collapse__rootBody">
-          <JsonValue value={data} depth={0} seen={seen} />
-        </div>
-      ) : null}
+      <div className="json-collapse__rootBody" id={bodyId} hidden={!open}>
+        {open ? <JsonValue value={data} depth={0} seen={seen} /> : null}
+      </div>
     </div>
   );
 }

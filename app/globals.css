@@ -739,6 +739,14 @@ body {
   background: var(--demo-surface);
 }
 
+.database-tab__tableWrap,
+.graph-tab__tableWrap,
+.ingestion-tab__tableWrap,
+.architecture-tab__tableWrap {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
 .database-tab__table {
   width: 100%;
   border-collapse: collapse;
@@ -2495,6 +2503,11 @@ body {
 
 .demo-toast--info {
   border-color: var(--demo-accent-dim);
+}
+
+.demo-toast--success {
+  border-color: #3d6a4a;
+  background: rgba(30, 48, 36, 0.95);
 }
 
 .demo-toast__msg {

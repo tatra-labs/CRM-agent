@@ -1,6 +1,20 @@
+import dynamic from "next/dynamic";
 import { Suspense } from "react";
 
-import { ObservationTab } from "@/components/demo/observation-tab";
+const ObservationTab = dynamic(
+  () =>
+    import("@/components/demo/observation-tab").then((m) => ({
+      default: m.ObservationTab,
+    })),
+  {
+    loading: () => (
+      <p className="obs-tab__loading" role="status">
+        Loading Observation…
+      </p>
+    ),
+    ssr: true,
+  },
+);
 
 type SearchParams = {
   agent?: string | string[];

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ObservationTraceTree } from "@/components/demo/observation-trace-tree";
 import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
+import { useToast } from "@/components/demo/toast-provider";
 import { useTraceRegistry } from "@/components/demo/trace-registry-provider";
 import { ApiRequestError } from "@/lib/api/client";
 import { fetchDebugTraceDetail } from "@/lib/api/debug-traces";
@@ -33,6 +34,7 @@ type Props = {
  * to embedded `trace` from the registry (`plan/frontend_plan.md` §10.2–10.4).
  */
 export function ObservationTraceDetail({ searchQuery }: Props) {
+  const { showToast } = useToast();
   const searchParams = useSearchParams();
   const traceId =
     searchParams.get("trace_id") ??
@@ -112,7 +114,8 @@ export function ObservationTraceDetail({ searchQuery }: Props) {
     a.download = `trace-${traceId ?? "export"}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-  }, [exportPayload, traceId]);
+    showToast("Trace JSON download started.", "success");
+  }, [exportPayload, traceId, showToast]);
 
   if (!traceId) {
     return (

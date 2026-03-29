@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 
-export type ToastVariant = "error" | "info";
+export type ToastVariant = "error" | "info" | "success";
 
 type ToastContextValue = {
   showToast: (message: string, variant?: ToastVariant) => void;
@@ -53,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast ? (
           <div
             className={`demo-toast demo-toast--${toast.variant}`}
-            role="alert"
+            role={toast.variant === "error" ? "alert" : "status"}
           >
             <span className="demo-toast__msg">{toast.message}</span>
             <button

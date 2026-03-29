@@ -8,6 +8,14 @@ import {
   type ReactNode,
 } from "react";
 
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  const sel =
+    'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(container.querySelectorAll<HTMLElement>(sel)).filter(
+    (el) => !el.closest("[hidden]") && el.offsetParent !== null,
+  );
+}
+
 export type DataDrawerProps = {
   open: boolean;
   onClose: () => void;
@@ -43,12 +51,41 @@ export function DataDrawer({
 
   useEffect(() => {
     if (!open) return;
-    document.addEventListener("keydown", onKeyDown);
+    const root = panelRef.current;
+    if (!root) return;
+
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    queueMicrotask(() => panelRef.current?.focus());
+
+    const focusFirst = () => {
+      const nodes = getFocusableElements(root);
+      (nodes[0] ?? root).focus();
+    };
+    queueMicrotask(focusFirst);
+
+    const trapTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const nodes = getFocusableElements(root);
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!e.shiftKey) {
+        if (active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      } else if (active === first) {
+        e.preventDefault();
+        last.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", trapTab, true);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", trapTab, true);
       document.body.style.overflow = prev;
     };
   }, [open, onKeyDown]);
@@ -61,6 +98,7 @@ export function DataDrawer({
         type="button"
         className="data-drawer__backdrop"
         aria-label="Close drawer"
+        tabIndex={-1}
         onClick={onClose}
       />
       <aside
