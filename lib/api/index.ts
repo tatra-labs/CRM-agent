@@ -2,8 +2,6 @@ export {
   apiFetch,
   ApiRequestError,
   getApiBase,
-  getStoredApiKey,
-  setStoredApiKey,
   getTraceIdFromEnvelope,
   getTraceIdFromUnknown,
 } from "./client";

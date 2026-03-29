@@ -144,6 +144,7 @@ data/
 
 # doc files
 doc/
+plan/
 
 # coding env
 .cursor/

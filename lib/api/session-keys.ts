@@ -3,9 +3,15 @@
  * Only access these from client-side code or inside `typeof window !== "undefined"` guards.
  */
 export const SESSION_STORAGE_KEYS = {
-  apiKey: "tatra_api_key",
-  /** `a` | `b` | `all` — drives `?company=` on `GET /api/accounts` only (Phase 1+). */
+  /** JSON `CompanyId[]` — which companies are accessible to agents before session lock. */
+  accessibleCompanies: "tatra_accessible_companies",
+  /**
+   * Legacy single-select; migrated on read by `DemoScopeProvider`.
+   * @deprecated
+   */
   companyFilter: "tatra_company_filter",
+  /** JSON `{ sessionId, companies: CompanyId[] }` — Agent 2 chat session lock (`doc/backend-design.md` §2.4). */
+  chatSessionLock: "tatra_chat_session_lock",
   agent1History: "agent1_history",
   agent2Sessions: "agent2_sessions",
   lastTracePayload: "last_trace_payload",

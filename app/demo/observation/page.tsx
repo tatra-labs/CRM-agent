@@ -1,3 +1,4 @@
+import { ObservationScopePanel } from "@/components/demo/observation-scope-panel";
 import { DemoTabPlaceholder } from "@/components/demo/demo-tab-placeholder";
 
 type SearchParams = { agent?: string | string[]; trace?: string | string[] };
@@ -21,9 +22,12 @@ export default async function ObservationPage({
       : "";
 
   return (
-    <DemoTabPlaceholder
-      title="Observation"
-      description={`Trace tree and GET /api/debug/traces/:trace_id will land in Phase 10.${deep}`}
-    />
+    <>
+      <ObservationScopePanel />
+      <DemoTabPlaceholder
+        title="Observation"
+        description={`Trace tree and GET /api/debug/traces/:trace_id will land in Phase 10.${deep}`}
+      />
+    </>
   );
 }

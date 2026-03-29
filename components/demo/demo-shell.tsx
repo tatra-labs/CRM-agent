@@ -2,17 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useId, type ReactNode } from "react";
 
-import { SESSION_STORAGE_KEYS } from "@/lib/api/session-keys";
-
-export type CompanyFilter = "a" | "b" | "all";
+import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
+import { useDemoScope } from "@/components/demo/demo-scope-provider";
+import { labelForCompanyId } from "@/lib/demo/company-scope";
+import type { CompanyId } from "@/lib/types/api";
 
 const TAB_LINKS: { href: string; label: string }[] = [
   { href: "/demo/database", label: "Database" },
@@ -24,34 +19,23 @@ const TAB_LINKS: { href: string; label: string }[] = [
   { href: "/demo/observation", label: "Observation" },
 ];
 
-function readCompanyFilter(): CompanyFilter {
-  if (typeof window === "undefined") return "all";
-  const raw = sessionStorage.getItem(SESSION_STORAGE_KEYS.companyFilter);
-  if (raw === "a" || raw === "b" || raw === "all") return raw;
-  return "all";
-}
-
 export function DemoShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const apiKeyId = useId();
-  const tenantId = useId();
+  const scopeLabelId = useId();
+  const { companies, loading, error, refetch } = useDemoCompanies();
+  const {
+    accessibleCompanies,
+    toggleCompany,
+    lockedSession,
+    isScopeLocked,
+  } = useDemoScope();
 
-  const [apiKeyInput, setApiKeyInput] = useState("");
-  const [company, setCompany] = useState<CompanyFilter>("all");
-
-  useEffect(() => {
-    setApiKeyInput(sessionStorage.getItem(SESSION_STORAGE_KEYS.apiKey) ?? "");
-    setCompany(readCompanyFilter());
-  }, []);
-
-  const saveApiKey = useCallback(() => {
-    sessionStorage.setItem(SESSION_STORAGE_KEYS.apiKey, apiKeyInput.trim());
-  }, [apiKeyInput]);
-
-  const onCompanyChange = useCallback((value: CompanyFilter) => {
-    setCompany(value);
-    sessionStorage.setItem(SESSION_STORAGE_KEYS.companyFilter, value);
-  }, []);
+  const onToggle = useCallback(
+    (id: CompanyId) => {
+      toggleCompany(id);
+    },
+    [toggleCompany],
+  );
 
   return (
     <div className="demo-shell">
@@ -61,33 +45,74 @@ export function DemoShell({ children }: { children: ReactNode }) {
             Tatra
           </Link>
           <div className="demo-shell__controls">
-            <div className="demo-shell__field">
-              <label htmlFor={apiKeyId}>API key</label>
-              <input
-                id={apiKeyId}
-                type="password"
-                autoComplete="off"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="Bearer token"
-              />
-            </div>
-            <button type="button" className="demo-shell__save" onClick={saveApiKey}>
-              Save
-            </button>
-            <div className="demo-shell__field">
-              <label htmlFor={tenantId}>Tenant (accounts filter)</label>
-              <select
-                id={tenantId}
-                value={company}
-                onChange={(e) =>
-                  onCompanyChange(e.target.value as CompanyFilter)
-                }
+            <div className="demo-shell__field demo-shell__field--grow">
+              <span
+                id={scopeLabelId}
+                className="demo-shell__fieldLabel"
               >
-                <option value="all">All</option>
-                <option value="a">Company A</option>
-                <option value="b">Company B</option>
-              </select>
+                Accessible companies (agents)
+              </span>
+              {loading ? (
+                <p className="demo-shell__hint">Loading companies…</p>
+              ) : error ? (
+                <p className="demo-shell__hint demo-shell__hint--error">
+                  {error}{" "}
+                  <button
+                    type="button"
+                    className="demo-shell__linkBtn"
+                    onClick={() => void refetch()}
+                  >
+                    Retry
+                  </button>
+                </p>
+              ) : companies.length === 0 ? (
+                <p className="demo-shell__hint">
+                  No companies yet. Add one per ingest: <strong>company name</strong>{" "}
+                  + <strong>CSV file</strong> on the Ingestion tab. The list grows
+                  with each new company.
+                </p>
+              ) : (
+                <div
+                  className="demo-shell__checkboxRow"
+                  role="group"
+                  aria-labelledby={scopeLabelId}
+                >
+                  {companies.map((c) => (
+                    <label key={c.id} className="demo-shell__check">
+                      <input
+                        type="checkbox"
+                        checked={accessibleCompanies.includes(c.id)}
+                        disabled={isScopeLocked}
+                        onChange={() => onToggle(c.id)}
+                      />
+                      {c.name}
+                    </label>
+                  ))}
+                </div>
+              )}
+              <p className="demo-shell__hint">
+                {isScopeLocked ? (
+                  <>
+                    Locked for session{" "}
+                    <code className="demo-shell__code">
+                      {lockedSession?.sessionId.slice(0, 8)}…
+                    </code>
+                    {" — "}
+                    scope:{" "}
+                    {lockedSession?.companies.length
+                      ? lockedSession.companies
+                          .map((id) => labelForCompanyId(id, companies))
+                          .join(", ")
+                      : "none"}
+                    . End session on Agent 2 to change.
+                  </>
+                ) : (
+                  <>
+                    Uncheck all for <strong>no</strong> access. Selection is copied
+                    when a chat session starts and stored on the session server-side.
+                  </>
+                )}
+              </p>
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@
  */
 export const apiRoutes = {
   health: "/api/health",
+  companies: "/api/companies",
   accounts: "/api/accounts",
   ingest: "/api/ingest",
   ingestStatus: (jobId: string) => `/api/ingest/${encodeURIComponent(jobId)}/status`,

@@ -56,9 +56,10 @@ body {
 .demo-shell__controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
+  align-items: flex-start;
+  gap: 1rem 1.5rem;
   margin-left: auto;
+  max-width: min(100%, 52rem);
 }
 
 .demo-shell__field {
@@ -67,10 +68,154 @@ body {
   gap: 0.25rem;
 }
 
-.demo-shell__field label {
+.demo-shell__field label,
+.demo-shell__fieldLabel {
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  color: var(--demo-muted);
+}
+
+.demo-shell__field--grow {
+  flex: 1 1 14rem;
+}
+
+.demo-shell__checkboxRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 0.25rem;
+}
+
+.demo-shell__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  color: var(--demo-text);
+}
+
+.demo-shell__check input {
+  accent-color: var(--demo-accent);
+}
+
+.demo-shell__check input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.demo-shell__hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--demo-muted);
+  max-width: 28rem;
+}
+
+.demo-shell__code {
+  font-size: 0.85em;
+  color: #aab;
+}
+
+.demo-shell__hint--error {
+  color: #f0a8a8;
+}
+
+.demo-shell__linkBtn {
+  margin-left: 0.35rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--demo-accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+}
+
+.demo-session-demo {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: rgba(110, 168, 255, 0.06);
+}
+
+.demo-session-demo__lead {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+}
+
+.demo-session-demo__btn {
+  padding: 0.45rem 1rem;
+  border-radius: 6px;
+  border: 1px solid var(--demo-accent-dim);
+  background: rgba(110, 168, 255, 0.15);
+  color: var(--demo-accent);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.demo-session-demo__btn:hover {
+  background: rgba(110, 168, 255, 0.22);
+}
+
+.demo-session-demo__btn--secondary {
+  margin-top: 0.5rem;
+  background: transparent;
+}
+
+.demo-session-demo__locked {
+  font-size: 0.9rem;
+  color: var(--demo-text);
+}
+
+.obs-scope-panel {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+}
+
+.obs-scope-panel__title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.obs-scope-panel__text {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+}
+
+.obs-scope-panel__dl {
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+  font-size: 0.875rem;
+}
+
+.obs-scope-panel__dl dt {
+  color: var(--demo-muted);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.obs-scope-panel__dl dd {
+  margin: 0.15rem 0 0;
+}
+
+.obs-scope-panel__yes {
+  color: #8fdf9a;
+}
+
+.obs-scope-panel__no {
   color: var(--demo-muted);
 }
 

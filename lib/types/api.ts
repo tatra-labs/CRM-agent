@@ -32,8 +32,36 @@ export const toolResultDigestSchema = z.object({
 export type ToolResultDigest = z.infer<typeof toolResultDigestSchema>;
 
 // -----------------------------------------------------------------------------
+// Companies (`doc/backend-design.md` §4.2b) — tenant-scoped, grows with ingest
+// -----------------------------------------------------------------------------
+
+/** Stable id for a logical company (CSV source) under the tenant. */
+export const companyIdSchema = z.string().uuid();
+
+export type CompanyId = z.infer<typeof companyIdSchema>;
+
+export const companyRecordSchema = z.object({
+  id: companyIdSchema,
+  name: z.string(),
+  created_at: z.string().optional(),
+});
+
+export type CompanyRecord = z.infer<typeof companyRecordSchema>;
+
+export const companiesListResponseSchema = z.object({
+  data: z.array(companyRecordSchema),
+});
+
+export type CompaniesListResponse = z.infer<typeof companiesListResponseSchema>;
+
+// -----------------------------------------------------------------------------
 // Trace envelope (`doc/backend-design.md` §3.3)
 // -----------------------------------------------------------------------------
+
+/** Subset of `CompanyId` frozen for the chat session / ask run (`doc/backend-design.md` §2.4). */
+export const sessionCompanyScopeSchema = z.array(companyIdSchema);
+
+export type SessionCompanyScope = z.infer<typeof sessionCompanyScopeSchema>;
 
 export const traceEnvelopeSchema = z
   .object({
@@ -46,6 +74,8 @@ export const traceEnvelopeSchema = z
     reasoning_summary: z.string().optional(),
     langfuse_url: z.string().nullable().optional(),
     digests: z.array(toolResultDigestSchema).optional(),
+    /** Frozen scope for this chat session / ask run — Observation metadata. */
+    session_company_scope: sessionCompanyScopeSchema.optional(),
   })
   .passthrough();
 
@@ -86,7 +116,11 @@ export const accountsListResponseSchema = z.object({
 export type AccountsListResponse = z.infer<typeof accountsListResponseSchema>;
 
 export const accountsQueryParamsSchema = z.object({
+  /** Legacy demo filter — prefer `company_ids`. */
   company: z.enum(["a", "b", "all"]).optional(),
+  /** Comma-separated company UUIDs (union) — `doc/backend-design.md` §4.2. */
+  company_ids: z.string().optional(),
+  companies: z.string().optional(),
   limit: z.coerce.number().int().positive().max(500).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   state: z.string().optional(),
@@ -160,6 +194,7 @@ export type IngestReviewBody = z.infer<typeof ingestReviewBodySchema>;
 
 export const askRequestSchema = z.object({
   question: z.string().min(1),
+  session_company_scope: sessionCompanyScopeSchema.optional(),
 });
 
 export type AskRequest = z.infer<typeof askRequestSchema>;
@@ -178,6 +213,7 @@ export type AskResponse = z.infer<typeof askResponseSchema>;
 export const chatRequestSchema = z.object({
   session_id: z.string().uuid(),
   message: z.string().min(1),
+  session_company_scope: sessionCompanyScopeSchema.optional(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
@@ -222,6 +258,7 @@ export const debugTraceDetailSchema = z
     tenant_id: z.string().optional(),
     route: z.string().optional(),
     session_id: z.string().optional(),
+    session_company_scope: sessionCompanyScopeSchema.optional(),
     started_at: z.string().optional(),
     total_latency_ms: z.number().optional(),
     langgraph: z.unknown().optional(),
