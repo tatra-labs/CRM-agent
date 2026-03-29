@@ -37,8 +37,9 @@ async function handleIngestWorker(request: Request) {
     if (jobIdParse?.success) {
       const result = await processIngestJob(client, jobIdParse.data);
       return NextResponse.json({
-        processed: result.ok && !result.skipped,
+        processed: result.ok && !result.skipped && !result.awaiting_review,
         skipped: result.skipped ?? false,
+        awaiting_review: result.awaiting_review ?? false,
         job_id: jobIdParse.data,
         error: result.error,
       });
@@ -47,6 +48,7 @@ async function handleIngestWorker(request: Request) {
     const next = await processNextQueuedJob(client);
     return NextResponse.json({
       processed: next.processed,
+      awaiting_review: next.awaiting_review ?? false,
       job_id: next.jobId,
     });
   } finally {

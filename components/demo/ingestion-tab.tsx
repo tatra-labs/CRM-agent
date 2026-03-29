@@ -134,7 +134,9 @@ export function IngestionTab() {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const [reviewJson, setReviewJson] = useState('{"approved_mappings":{}}');
+  const [reviewJson, setReviewJson] = useState(
+    '{"mapping":{"preset":"company_a"}}',
+  );
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<unknown>(null);
 
@@ -505,8 +507,13 @@ export function IngestionTab() {
                   <p className="ingestion-tab__reviewHint">
                     When status is{" "}
                     <code className="demo-shell__code">awaiting_review</code>,
-                    submit approved column mappings as JSON. Body shape follows
-                    your backend contract.
+                    submit{" "}
+                    <code className="demo-shell__code">
+                      {`{ "mapping": { "preset": "company_a" | "company_b" } }`}
+                    </code>{" "}
+                    or a{" "}
+                    <code className="demo-shell__code">columns</code> map from
+                    Tatra field names to CSV headers (see API / plan §7).
                   </p>
                   {reviewError ? (
                     <ApiErrorAlert

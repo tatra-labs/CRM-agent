@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/internal/jobs/ingest",
+      "schedule": "*/2 * * * *"
+    }
+  ]
+}

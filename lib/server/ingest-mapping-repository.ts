@@ -1,6 +1,9 @@
 import type { PoolClient } from "pg";
 
-import type { CsvProfile } from "@/lib/server/ingest-csv";
+import type {
+  CsvProfile,
+  TatraColumnField,
+} from "@/lib/server/ingest-csv";
 
 type MappingRow = {
   source_column: string;
@@ -105,6 +108,78 @@ export async function replaceStubIngestMetadata(
         profile,
         tatra_fields_documented: TATRA_FIELDS_META.length,
         mapping_rows: mappings.length,
+      }),
+    ],
+  );
+}
+
+/** Audit rows for custom header → Tatra mapping (HITL `columns` shape). */
+export async function replaceIngestMetadataFromColumnMap(
+  client: PoolClient,
+  jobId: string,
+  tatra: Partial<Record<TatraColumnField, string>>,
+  extensions: Record<string, string> | undefined,
+): Promise<void> {
+  await client.query(`DELETE FROM ingest_field_mappings WHERE job_id = $1`, [jobId]);
+  await client.query(`DELETE FROM ingest_field_metadata WHERE job_id = $1`, [jobId]);
+
+  for (const [field, sourceColumn] of Object.entries(tatra)) {
+    if (!sourceColumn) continue;
+    await client.query(
+      `
+      INSERT INTO ingest_field_mappings (
+        job_id, source_column, target_kind, tatra_field, extension_key,
+        score_combined, requires_review
+      )
+      VALUES ($1, $2, 'tatra', $3, NULL, 1, false)
+      `,
+      [jobId, sourceColumn, field],
+    );
+  }
+
+  if (extensions) {
+    for (const [extKey, sourceColumn] of Object.entries(extensions)) {
+      await client.query(
+        `
+        INSERT INTO ingest_field_mappings (
+          job_id, source_column, target_kind, tatra_field, extension_key,
+          score_combined, requires_review
+        )
+        VALUES ($1, $2, 'extension', NULL, $3, 1, false)
+        `,
+        [jobId, sourceColumn, extKey],
+      );
+    }
+  }
+
+  const metaBase = { profile: "custom", mapping_source: "hitl_column_map" as const };
+  for (const field of TATRA_FIELDS_META) {
+    await client.query(
+      `
+      INSERT INTO ingest_field_metadata (job_id, tatra_field, metadata, observed_values_sample)
+      VALUES ($1, $2, $3::jsonb, '[]'::jsonb)
+      `,
+      [jobId, field, JSON.stringify({ ...metaBase, field })],
+    );
+  }
+
+  const mappingRows =
+    Object.keys(tatra).filter((k) => tatra[k as TatraColumnField]).length +
+    (extensions ? Object.keys(extensions).length : 0);
+
+  await client.query(
+    `
+    UPDATE ingest_jobs
+    SET field_status = $2::jsonb,
+        updated_at = now()
+    WHERE id = $1
+    `,
+    [
+      jobId,
+      JSON.stringify({
+        profile: "custom",
+        tatra_fields_documented: TATRA_FIELDS_META.length,
+        mapping_rows: mappingRows,
       }),
     ],
   );

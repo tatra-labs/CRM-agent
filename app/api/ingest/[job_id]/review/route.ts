@@ -4,7 +4,11 @@ import { z } from "zod";
 import { resolveAuth } from "@/lib/server/auth";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
-import { applyReviewAndRequeue, getIngestJob } from "@/lib/server/ingest-repository";
+import {
+  applyReviewAndRequeue,
+  getIngestJob,
+} from "@/lib/server/ingest-repository";
+import { processIngestJob } from "@/lib/server/ingest-worker";
 
 export const runtime = "nodejs";
 
@@ -70,6 +74,22 @@ export async function PATCH(
     );
     if (!updated) {
       return jsonError(409, "CONFLICT", "Job review state changed; retry");
+    }
+
+    const worker = await processIngestJob(client, jobId);
+    if (worker.awaiting_review) {
+      return NextResponse.json({
+        ok: true,
+        job_id: jobId,
+        status: "awaiting_review" as const,
+      });
+    }
+    if (!worker.ok && !worker.skipped) {
+      return jsonError(
+        502,
+        "INGEST_FAILED",
+        worker.error ?? "Ingest worker failed after review",
+      );
     }
 
     return NextResponse.json({ ok: true, job_id: jobId });

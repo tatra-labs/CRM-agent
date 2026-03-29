@@ -161,6 +161,46 @@ export async function markJobFailed(
   );
 }
 
+/**
+ * Pause job for HITL: unknown CSV profile or mapping that needs human approval.
+ * Caller must be in `processing` (e.g. right after `tryClaimJob`).
+ */
+export async function markJobAwaitingReview(
+  client: PoolClient,
+  jobId: string,
+  tableMetadata: Record<string, unknown>,
+): Promise<boolean> {
+  const r = await client.query(
+    `
+    UPDATE ingest_jobs
+    SET status = 'awaiting_review',
+        stage = 'map',
+        table_metadata = $2::jsonb,
+        human_review_required = true,
+        errors = '[]'::jsonb,
+        updated_at = now()
+    WHERE id = $1 AND status = 'processing'
+    RETURNING id
+    `,
+    [jobId, JSON.stringify(tableMetadata)],
+  );
+  if (r.rows.length === 0) return false;
+
+  const blocking = ["unknown_csv_profile_or_mapping"];
+  await client.query(
+    `
+    INSERT INTO ingest_review_tasks (job_id, status, blocking_reasons)
+    VALUES ($1, 'open', $2::jsonb)
+    ON CONFLICT (job_id) DO UPDATE SET
+      status = 'open',
+      blocking_reasons = EXCLUDED.blocking_reasons,
+      resolved_at = NULL
+    `,
+    [jobId, JSON.stringify(blocking)],
+  );
+  return true;
+}
+
 /** Returns true when a row was updated (job was `awaiting_review`). */
 export async function applyReviewAndRequeue(
   client: PoolClient,

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 import type { PoolClient } from "pg";
@@ -6,13 +7,20 @@ import {
   detectProfile,
   mapCompanyARow,
   mapCompanyBRow,
+  mapRowsFromColumnMap,
+  parseApprovedIngestMapping,
   type MappedAccountRow,
   parseCsvContent,
+  type CsvProfile,
 } from "@/lib/server/ingest-csv";
-import { replaceStubIngestMetadata } from "@/lib/server/ingest-mapping-repository";
+import {
+  replaceIngestMetadataFromColumnMap,
+  replaceStubIngestMetadata,
+} from "@/lib/server/ingest-mapping-repository";
 import {
   findNextQueuedJobId,
   getIngestJob,
+  markJobAwaitingReview,
   markJobComplete,
   markJobFailed,
   tryClaimJob,
@@ -24,6 +32,36 @@ import {
   upsertCrmAccountBatch,
 } from "@/lib/server/neo4j-crm";
 import { getOptionalNeo4jDriver } from "@/lib/server/neo4j";
+
+function assignDuplicateGroups(
+  rows: MappedAccountRow[],
+): { duplicate_group_id: string | null; row_flags: Record<string, unknown> | null }[] {
+  const keyToIndices = new Map<string, number[]>();
+  rows.forEach((r, i) => {
+    const k = r.match_key;
+    const list = keyToIndices.get(k) ?? [];
+    list.push(i);
+    keyToIndices.set(k, list);
+  });
+  const out: {
+    duplicate_group_id: string | null;
+    row_flags: Record<string, unknown> | null;
+  }[] = rows.map(() => ({ duplicate_group_id: null, row_flags: null }));
+  for (const indices of keyToIndices.values()) {
+    if (indices.length < 2) continue;
+    const gid = randomUUID();
+    for (const idx of indices) {
+      out[idx] = {
+        duplicate_group_id: gid,
+        row_flags: {
+          duplicate_in_batch: true,
+          rules_applied: ["N-ACC-003", "N-ACC-004"],
+        },
+      };
+    }
+  }
+  return out;
+}
 
 function mapRecordsToRows(
   profile: ReturnType<typeof detectProfile>,
@@ -50,7 +88,12 @@ function mapRecordsToRows(
 export async function processIngestJob(
   client: PoolClient,
   jobId: string,
-): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+): Promise<{
+  ok: boolean;
+  skipped?: boolean;
+  error?: string;
+  awaiting_review?: boolean;
+}> {
   const claimed = await tryClaimJob(client, jobId);
   if (!claimed) {
     const existing = await getIngestJob(client, jobId);
@@ -93,25 +136,56 @@ export async function processIngestJob(
   }
 
   const headers = Object.keys(records[0]!);
-  const profile = detectProfile(headers);
-  if (profile === "unknown") {
-    await markJobFailed(client, jobId, [
-      {
-        message:
-          "Unsupported CSV shape (expected Company A or Company B demo headers)",
-        headers,
-      },
-    ]);
-    return { ok: false, error: "unknown profile" };
+  const approved = parseApprovedIngestMapping(job.mapping);
+
+  let profile: CsvProfile = detectProfile(headers);
+  if (approved?.type === "preset" && profile === "unknown") {
+    profile = approved.preset;
   }
 
-  const mapped = mapRecordsToRows(profile, records);
-  if (mapped.length === 0) {
+  let mapped: MappedAccountRow[] | null = null;
+
+  if (approved?.type === "columns") {
+    mapped = mapRowsFromColumnMap(
+      records,
+      approved.tatra,
+      approved.extensions,
+    );
+  }
+
+  if (mapped === null) {
+    if (profile === "company_a" || profile === "company_b") {
+      mapped = mapRecordsToRows(profile, records);
+    }
+  }
+
+  if (profile === "unknown" && !approved && (!mapped || mapped.length === 0)) {
+    const ok = await markJobAwaitingReview(client, jobId, {
+      headers,
+      row_count: records.length,
+      sample_rows: records.slice(0, 3),
+      review_hint:
+        'PATCH with body { "mapping": { "preset": "company_a" } } or { "mapping": { "columns": { "account_name": "<CSV header>", ... }, "extensions": { "ext_key": "<header>" } } }',
+    });
+    if (!ok) {
+      return { ok: false, error: "awaiting_review transition failed" };
+    }
+    return { ok: true, awaiting_review: true };
+  }
+
+  if (!mapped || mapped.length === 0) {
     await markJobFailed(client, jobId, [
-      { message: "No account rows could be mapped from CSV" },
+      {
+        message: "No account rows could be mapped from CSV",
+        headers,
+        profile,
+        had_approved_mapping: Boolean(approved),
+      },
     ]);
     return { ok: false, error: "no rows" };
   }
+
+  const dupMeta = assignDuplicateGroups(mapped);
 
   const companyRow = await client.query<{ id: string; name: string; slug: string }>(
     `SELECT id, name, slug FROM companies WHERE id = $1`,
@@ -137,7 +211,14 @@ export async function processIngestJob(
 
   await client.query("BEGIN");
   try {
-    if (profile === "company_a" || profile === "company_b") {
+    if (approved?.type === "columns") {
+      await replaceIngestMetadataFromColumnMap(
+        client,
+        jobId,
+        approved.tatra,
+        approved.extensions,
+      );
+    } else if (profile === "company_a" || profile === "company_b") {
       await replaceStubIngestMetadata(client, jobId, profile);
     }
 
@@ -145,7 +226,9 @@ export async function processIngestJob(
 
     const crmRows: CrmAccountProjection[] = [];
 
-    for (const row of mapped) {
+    for (let ri = 0; ri < mapped.length; ri++) {
+      const row = mapped[ri]!;
+      const dup = dupMeta[ri]!;
       const ins = await client.query<{ id: string }>(
         `
         INSERT INTO accounts (
@@ -153,9 +236,9 @@ export async function processIngestJob(
           account_name, display_account_name, match_key,
           owner, rank, engagement_temperature, last_activity,
           state, segment, category, territory,
-          extensions
+          extensions, row_flags, duplicate_group_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15::jsonb, $16::jsonb, $17)
         RETURNING id
         `,
         [
@@ -174,6 +257,8 @@ export async function processIngestJob(
           row.category,
           row.territory,
           JSON.stringify(row.extensions),
+          dup.row_flags ? JSON.stringify(dup.row_flags) : null,
+          dup.duplicate_group_id,
         ],
       );
 
@@ -196,7 +281,7 @@ export async function processIngestJob(
         category: row.category,
         territory: row.territory,
         extensions_json: JSON.stringify(row.extensions),
-        duplicate_group_id: null,
+        duplicate_group_id: dup.duplicate_group_id,
       });
     }
 
@@ -229,9 +314,19 @@ export async function processIngestJob(
 
 export async function processNextQueuedJob(
   client: PoolClient,
-): Promise<{ processed: boolean; jobId?: string }> {
+): Promise<{
+  processed: boolean;
+  jobId?: string;
+  awaiting_review?: boolean;
+}> {
   const nextId = await findNextQueuedJobId(client);
   if (!nextId) return { processed: false };
-  await processIngestJob(client, nextId);
-  return { processed: true, jobId: nextId };
+  const r = await processIngestJob(client, nextId);
+  const loaded =
+    r.ok && !r.skipped && !r.awaiting_review;
+  return {
+    processed: loaded,
+    jobId: nextId,
+    awaiting_review: r.awaiting_review,
+  };
 }

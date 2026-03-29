@@ -62,6 +62,123 @@ export type MappedAccountRow = {
   extensions: Record<string, unknown>;
 };
 
+/** Canonical Tatra columns mappable from arbitrary CSV headers (`plan/backend_plan.md` §7.1). */
+export const TATRA_COLUMN_FIELDS = [
+  "account_name",
+  "owner",
+  "rank",
+  "engagement_temperature",
+  "last_activity",
+  "state",
+  "segment",
+  "category",
+  "territory",
+] as const;
+
+export type TatraColumnField = (typeof TATRA_COLUMN_FIELDS)[number];
+
+/**
+ * Human-approved mapping from PATCH `/api/ingest/:job_id/review` (`doc/backend-design.md` §4.3).
+ * - `preset`: use built-in Company A / B column names even when auto-detect failed.
+ * - `columns`: map canonical field → exact CSV header string for custom files.
+ */
+export type ApprovedIngestMapping =
+  | { type: "preset"; preset: "company_a" | "company_b" }
+  | {
+      type: "columns";
+      tatra: Partial<Record<TatraColumnField, string>>;
+      extensions?: Record<string, string>;
+    };
+
+export function parseApprovedIngestMapping(
+  raw: unknown,
+): ApprovedIngestMapping | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+
+  if (o.preset === "company_a" || o.preset === "company_b") {
+    return { type: "preset", preset: o.preset };
+  }
+
+  const cols = o.columns;
+  if (!cols || typeof cols !== "object") return null;
+
+  const tatra: Partial<Record<TatraColumnField, string>> = {};
+  for (const k of TATRA_COLUMN_FIELDS) {
+    const v = (cols as Record<string, unknown>)[k];
+    if (typeof v === "string" && v.trim()) tatra[k] = v.trim();
+  }
+  if (!tatra.account_name) return null;
+
+  const extensions: Record<string, string> = {};
+  if (o.extensions && typeof o.extensions === "object") {
+    for (const [ek, ev] of Object.entries(
+      o.extensions as Record<string, unknown>,
+    )) {
+      if (typeof ev === "string" && ev.trim()) extensions[ek] = ev.trim();
+    }
+  }
+
+  return {
+    type: "columns",
+    tatra,
+    extensions:
+      Object.keys(extensions).length > 0 ? extensions : undefined,
+  };
+}
+
+export function mapRowsFromColumnMap(
+  records: Record<string, string>[],
+  tatra: Partial<Record<TatraColumnField, string>>,
+  extensions: Record<string, string> | undefined,
+): MappedAccountRow[] {
+  const out: MappedAccountRow[] = [];
+  const accHeader = tatra.account_name;
+  if (!accHeader) return out;
+
+  for (let i = 0; i < records.length; i++) {
+    const row = records[i]!;
+    const accountName = row[accHeader]?.trim();
+    if (!accountName) continue;
+
+    const ext: Record<string, unknown> = {};
+    if (extensions) {
+      for (const [key, header] of Object.entries(extensions)) {
+        const t = row[header]?.trim();
+        if (t) ext[key] = t;
+      }
+    }
+
+    const pick = (field: TatraColumnField): string | null => {
+      const h = tatra[field];
+      if (!h) return null;
+      const t = row[h]?.trim();
+      return t || null;
+    };
+
+    const lastRaw = pick("last_activity");
+    const lastActivity = lastRaw ? parseUsDate(lastRaw) : null;
+    const stateRaw = pick("state");
+
+    out.push({
+      sourceRowNumber: i + 2,
+      account_name: accountName,
+      display_account_name: accountName,
+      match_key: computeMatchKey(accountName),
+      owner: pick("owner"),
+      rank: pick("rank"),
+      engagement_temperature: pick("engagement_temperature"),
+      last_activity: lastActivity,
+      state: stateRaw ? normalizeState(stateRaw) : null,
+      segment: pick("segment"),
+      category: pick("category"),
+      territory: pick("territory"),
+      extensions: ext,
+    });
+  }
+  return out;
+}
+
 export function mapCompanyARow(
   row: Record<string, string>,
   rowIndex: number,
