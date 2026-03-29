@@ -1,0 +1,145 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+/* Demo shell — Phase 1 (plan/frontend_plan.md §1.2) */
+:root {
+  --demo-bg: #0c0c10;
+  --demo-surface: #14141c;
+  --demo-border: #2a2a36;
+  --demo-text: #e8e8ef;
+  --demo-muted: #8a8a9a;
+  --demo-accent: #6ea8ff;
+  --demo-accent-dim: #3d5a8a;
+}
+
+.demo-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+}
+
+.demo-shell__header {
+  border-bottom: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+
+.demo-shell__headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 1.5rem;
+  padding: 0.75rem 1.25rem;
+}
+
+.demo-shell__brand {
+  font-weight: 600;
+  font-size: 1.125rem;
+  color: var(--demo-text);
+  text-decoration: none;
+  letter-spacing: 0.02em;
+}
+
+.demo-shell__brand:hover {
+  color: var(--demo-accent);
+}
+
+.demo-shell__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin-left: auto;
+}
+
+.demo-shell__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.demo-shell__field label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--demo-muted);
+}
+
+.demo-shell__field input,
+.demo-shell__field select {
+  min-width: 12rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 4px;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  font-size: 0.875rem;
+}
+
+.demo-shell__save {
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--demo-accent-dim);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--demo-accent);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.demo-shell__save:hover {
+  background: rgba(110, 168, 255, 0.12);
+}
+
+.demo-shell__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0 1rem 0.5rem;
+  border-top: 1px solid var(--demo-border);
+}
+
+.demo-shell__tab {
+  padding: 0.45rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  color: var(--demo-muted);
+  text-decoration: none;
+}
+
+.demo-shell__tab:hover {
+  color: var(--demo-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.demo-shell__tab--active {
+  color: var(--demo-accent);
+  background: rgba(110, 168, 255, 0.12);
+}
+
+.demo-shell__main {
+  flex: 1;
+  padding: 1.5rem 1.25rem 2rem;
+}
+
+.demo-tab-placeholder__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.demo-tab-placeholder__desc {
+  margin: 0;
+  max-width: 40rem;
+  line-height: 1.5;
+  color: var(--demo-muted);
+  font-size: 0.9375rem;
+}
