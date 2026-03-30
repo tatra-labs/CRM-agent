@@ -194,10 +194,6 @@ export function ObservationTraceDetail({ searchQuery }: Props) {
             </dd>
           </div>
           <div>
-            <dt>tenant_id</dt>
-            <dd>{detail.tenant_id ?? "—"}</dd>
-          </div>
-          <div>
             <dt>route</dt>
             <dd>{detail.route ?? "—"}</dd>
           </div>

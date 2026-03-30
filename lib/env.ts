@@ -25,6 +25,11 @@ export function getAnthropicApiKey(): string {
   return required("ANTHROPIC_API_KEY");
 }
 
+/** True when `ANTHROPIC_API_KEY` is set (for health checks; agents may still be stubbed). */
+export function isAnthropicApiKeyConfigured(): boolean {
+  return Boolean(optional("ANTHROPIC_API_KEY"));
+}
+
 /** Supabase — URL + keys for client/admin APIs; prefer DATABASE_URL for raw SQL from API routes. */
 export function getSupabaseConfig() {
   return {
@@ -34,9 +39,14 @@ export function getSupabaseConfig() {
   };
 }
 
-/** Postgres connection string (Supabase pooler or direct). */
+/** Postgres connection string (Supabase pooler or direct). Throws if unset. */
 export function getDatabaseUrl(): string {
   return required("DATABASE_URL");
+}
+
+/** Safe for optional DB features (e.g. empty companies list when not configured). */
+export function getOptionalDatabaseUrl(): string | undefined {
+  return optional("DATABASE_URL");
 }
 
 export function isDatabaseConfigured(): boolean {

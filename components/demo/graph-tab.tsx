@@ -88,7 +88,7 @@ function GraphSubgraphDiagram() {
           fontSize="10"
           fill="var(--demo-muted)"
         >
-          tenant_id
+          company_id
         </text>
 
         <rect
@@ -292,10 +292,10 @@ export function GraphTab() {
             </thead>
             <tbody>
               <tr>
-                <td>Tenant isolation</td>
+                <td>Company scope</td>
                 <td>
                   Traversals are scoped by <code className="demo-shell__code">
-                    tenant_id
+                    company_id
                   </code>{" "}
                   from the server — never from raw user text alone.
                 </td>
@@ -307,7 +307,7 @@ export function GraphTab() {
                   relational row; one <code className="demo-shell__code">
                     AccountName
                   </code>{" "}
-                  per <code className="demo-shell__code">(tenant_id, match_key)</code>
+                  per <code className="demo-shell__code">(company_id, match_key)</code>
                   .
                 </td>
               </tr>
@@ -350,7 +350,7 @@ export function GraphTab() {
                 <td>
                   <code>Account</code> → <code>Company</code>
                 </td>
-                <td>Row belongs to that company / tenant.</td>
+                <td>Row belongs to that company.</td>
               </tr>
               <tr>
                 <td>
@@ -384,7 +384,7 @@ export function GraphTab() {
                   <code>companies.id</code>
                 </td>
                 <td>
-                  <code>Company.tenant_id</code>
+                  <code>Company.company_id</code>
                 </td>
               </tr>
               <tr>
@@ -400,7 +400,7 @@ export function GraphTab() {
                   <code>accounts.company_id</code>
                 </td>
                 <td>
-                  <code>Account.tenant_id</code> +{" "}
+                  <code>Account.company_id</code> +{" "}
                   <code>BELONGS_TO</code> → <code>Company</code>
                 </td>
               </tr>
@@ -418,7 +418,7 @@ export function GraphTab() {
         </div>
         <p className="graph-tab__p graph-tab__p--muted">
           Conversational memory (sessions, referents, preferences) layers on top
-          with the same <code className="demo-shell__code">tenant_id</code>{" "}
+          with the same <code className="demo-shell__code">company_id</code>{" "}
           discipline — see <code className="demo-shell__code">
             doc/agent-design.md
           </code>
