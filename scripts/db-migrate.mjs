@@ -6,6 +6,10 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import pg from "pg";
+import dotenv from "dotenv";
+
+// Allow `npm run db:migrate` to work without manually exporting DATABASE_URL.
+dotenv.config({ path: path.join(process.cwd(), ".env") });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(__dirname, "..", "db", "migrations");
