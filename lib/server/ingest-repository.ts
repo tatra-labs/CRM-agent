@@ -17,6 +17,9 @@ export type IngestJobRecord = {
   field_status: Record<string, unknown> | null;
   mapping: Record<string, unknown> | null;
   human_review_required: boolean;
+  attempt_count: number;
+  next_retry_at: Date | null;
+  last_error_code: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -204,8 +207,13 @@ export async function tryClaimJob(
   const r = await client.query<IngestJobRecord>(
     `
     UPDATE ingest_jobs
-    SET status = 'processing', stage = 'load', updated_at = now()
-    WHERE id = $1 AND status = 'queued'
+    SET status = 'processing',
+        stage = 'analyze',
+        attempt_count = COALESCE(attempt_count, 0) + 1,
+        updated_at = now()
+    WHERE id = $1
+      AND status = 'queued'
+      AND (next_retry_at IS NULL OR next_retry_at <= now())
     RETURNING *
     `,
     [jobId],
@@ -220,11 +228,46 @@ export async function findNextQueuedJobId(
     `
     SELECT id FROM ingest_jobs
     WHERE status = 'queued'
+      AND (next_retry_at IS NULL OR next_retry_at <= now())
     ORDER BY created_at ASC
     LIMIT 1
     `,
   );
   return r.rows[0]?.id ?? null;
+}
+
+export async function setJobStage(
+  client: PoolClient,
+  jobId: string,
+  stage: "analyze" | "map" | "load" | "load_relational" | "project_graph",
+): Promise<void> {
+  await client.query(
+    `
+    UPDATE ingest_jobs
+    SET stage = $2,
+        updated_at = now()
+    WHERE id = $1
+    `,
+    [jobId, stage],
+  );
+}
+
+export async function updateJobRowProgress(
+  client: PoolClient,
+  jobId: string,
+  rowsProcessed: number,
+  rowsTotal?: number,
+): Promise<void> {
+  await client.query(
+    `
+    UPDATE ingest_jobs
+    SET rows_processed = $2,
+        rows_total = COALESCE($3, rows_total),
+        updated_at = now()
+    WHERE id = $1
+    `,
+    [jobId, rowsProcessed, rowsTotal ?? null],
+  );
 }
 
 export async function markJobComplete(
@@ -241,6 +284,8 @@ export async function markJobComplete(
         rows_processed = $2,
         rows_total = $2,
         warnings = $3::jsonb,
+        next_retry_at = NULL,
+        last_error_code = NULL,
         updated_at = now()
     WHERE id = $1
     `,
@@ -268,18 +313,57 @@ export async function markJobFailed(
   client: PoolClient,
   jobId: string,
   errors: unknown[],
+  errorCode = "INGEST_FAILED",
 ) {
   await client.query(
     `
     UPDATE ingest_jobs
     SET status = 'failed',
         stage = null,
+        last_error_code = $3,
         errors = $2::jsonb,
         updated_at = now()
     WHERE id = $1
     `,
-    [jobId, JSON.stringify(errors)],
+    [jobId, JSON.stringify(errors), errorCode],
   );
+}
+
+export async function scheduleJobRetry(
+  client: PoolClient,
+  jobId: string,
+  errors: unknown[],
+  options: {
+    errorCode: string;
+    attemptCount: number;
+    maxAttempts: number;
+    baseBackoffSeconds: number;
+  },
+): Promise<"queued_for_retry" | "failed_permanent"> {
+  if (options.attemptCount >= options.maxAttempts) {
+    await markJobFailed(client, jobId, errors, options.errorCode);
+    return "failed_permanent";
+  }
+
+  const retrySeconds = Math.max(
+    5,
+    options.baseBackoffSeconds * Math.pow(2, Math.max(0, options.attemptCount - 1)),
+  );
+
+  await client.query(
+    `
+    UPDATE ingest_jobs
+    SET status = 'queued',
+        stage = null,
+        errors = $2::jsonb,
+        last_error_code = $3,
+        next_retry_at = now() + make_interval(secs => $4::int),
+        updated_at = now()
+    WHERE id = $1
+    `,
+    [jobId, JSON.stringify(errors), options.errorCode, Math.floor(retrySeconds)],
+  );
+  return "queued_for_retry";
 }
 
 /**

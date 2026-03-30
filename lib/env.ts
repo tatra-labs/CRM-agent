@@ -141,3 +141,19 @@ export function getIngestMappingConfidenceThreshold(): number {
   if (parsed > 0.99) return 0.99;
   return parsed;
 }
+
+export function getIngestWorkerMaxAttempts(): number {
+  const raw = optional("INGEST_WORKER_MAX_ATTEMPTS");
+  if (!raw) return 3;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return 3;
+  return Math.min(10, Math.floor(parsed));
+}
+
+export function getIngestWorkerBaseBackoffSeconds(): number {
+  const raw = optional("INGEST_WORKER_RETRY_BASE_SECONDS");
+  if (!raw) return 30;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return 30;
+  return Math.min(3600, Math.floor(parsed));
+}

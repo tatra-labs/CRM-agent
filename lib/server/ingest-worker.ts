@@ -14,6 +14,10 @@ import {
 } from "@/lib/server/ingest-csv";
 import { analyzeIngestSchema } from "@/lib/server/ingest-analyzer";
 import {
+  getIngestWorkerBaseBackoffSeconds,
+  getIngestWorkerMaxAttempts,
+} from "@/lib/env";
+import {
   replaceIngestMetadataFromAnalysis,
   replaceIngestMetadataFromColumnMap,
   replaceStubIngestMetadata,
@@ -35,7 +39,10 @@ import {
   markJobComplete,
   markJobFailed,
   revertJobToQueued,
+  scheduleJobRetry,
+  setJobStage,
   tryClaimJob,
+  updateJobRowProgress,
 } from "@/lib/server/ingest-repository";
 import {
   deleteAccountsForIngestJob,
@@ -102,7 +109,45 @@ type IngestJobResult = {
   skipped?: boolean;
   error?: string;
   awaiting_review?: boolean;
+  retry_scheduled?: boolean;
 };
+
+async function handleJobFailure(
+  client: PoolClient,
+  jobId: string,
+  options: {
+    errorCode: string;
+    message: string;
+    detail?: unknown;
+    transient: boolean;
+    attemptCount: number;
+  },
+): Promise<IngestJobResult> {
+  const errors = [
+    {
+      code: options.errorCode,
+      message: options.message,
+      detail: options.detail,
+      transient: options.transient,
+      attempt_count: options.attemptCount,
+    },
+  ];
+
+  if (options.transient) {
+    const result = await scheduleJobRetry(client, jobId, errors, {
+      errorCode: options.errorCode,
+      attemptCount: options.attemptCount,
+      maxAttempts: getIngestWorkerMaxAttempts(),
+      baseBackoffSeconds: getIngestWorkerBaseBackoffSeconds(),
+    });
+    if (result === "queued_for_retry") {
+      return { ok: true, skipped: true, retry_scheduled: true };
+    }
+  }
+
+  await markJobFailed(client, jobId, errors, options.errorCode);
+  return { ok: false, error: options.errorCode };
+}
 
 /** Per-job Redis lease — optional (`plan/backend_plan.md` §10). */
 async function withIngestJobLease(
@@ -141,38 +186,55 @@ export async function processIngestJob(
 
   return withIngestJobLease(client, jobId, async () => {
   const job = claimed;
+  const attemptCount = job.attempt_count ?? 1;
+
   const storagePath = job.storage_path;
   if (!storagePath) {
-    await markJobFailed(client, jobId, [
-      { message: "Ingest job has no storage_path" },
-    ]);
-    return { ok: false, error: "missing storage_path" };
+    return handleJobFailure(client, jobId, {
+      errorCode: "INGEST_STORAGE_PATH_MISSING",
+      message: "Ingest job has no storage_path",
+      transient: false,
+      attemptCount,
+    });
   }
+
+  await setJobStage(client, jobId, "analyze");
 
   let content: string;
   try {
     content = await readIngestFileText(storagePath);
   } catch {
-    await markJobFailed(client, jobId, [
-      { message: "Stored CSV file could not be read", path: storagePath },
-    ]);
-    return { ok: false, error: "file read failed" };
+    return handleJobFailure(client, jobId, {
+      errorCode: "INGEST_FILE_READ_FAILED",
+      message: "Stored CSV file could not be read",
+      detail: { path: storagePath },
+      transient: true,
+      attemptCount,
+    });
   }
 
   let records: Record<string, string>[];
   try {
     records = parseCsvContent(content);
   } catch (e) {
-    await markJobFailed(client, jobId, [
-      { message: "CSV parse failed", detail: String(e) },
-    ]);
-    return { ok: false, error: "parse failed" };
+    return handleJobFailure(client, jobId, {
+      errorCode: "INGEST_PARSE_FAILED",
+      message: "CSV parse failed",
+      detail: String(e),
+      transient: false,
+      attemptCount,
+    });
   }
 
   if (records.length === 0) {
-    await markJobFailed(client, jobId, [{ message: "CSV has no data rows" }]);
-    return { ok: false, error: "empty csv" };
+    return handleJobFailure(client, jobId, {
+      errorCode: "INGEST_EMPTY_CSV",
+      message: "CSV has no data rows",
+      transient: false,
+      attemptCount,
+    });
   }
+  await updateJobRowProgress(client, jobId, 0, records.length);
 
   const headers = Object.keys(records[0]!);
   const approved = parseApprovedIngestMapping(job.mapping);
@@ -200,6 +262,7 @@ export async function processIngestJob(
   }
 
   if (mapped === null && !approved) {
+    await setJobStage(client, jobId, "map");
     analyzerResult = analyzeIngestSchema(records, headers);
     await replaceIngestMetadataFromAnalysis(client, jobId, analyzerResult);
     if (analyzerResult.reviewRequired) {
@@ -222,7 +285,12 @@ export async function processIngestJob(
         proposedPatch,
       });
       if (!ok) {
-        return { ok: false, error: "awaiting_review transition failed" };
+        return handleJobFailure(client, jobId, {
+          errorCode: "INGEST_REVIEW_TRANSITION_FAILED",
+          message: "Failed transitioning job to awaiting_review",
+          transient: true,
+          attemptCount,
+        });
       }
       return { ok: true, awaiting_review: true };
     }
@@ -253,21 +321,28 @@ export async function processIngestJob(
       proposedPatch,
     });
     if (!ok) {
-      return { ok: false, error: "awaiting_review transition failed" };
+      return handleJobFailure(client, jobId, {
+        errorCode: "INGEST_REVIEW_TRANSITION_FAILED",
+        message: "Failed transitioning job to awaiting_review",
+        transient: true,
+        attemptCount,
+      });
     }
     return { ok: true, awaiting_review: true };
   }
 
   if (!mapped || mapped.length === 0) {
-    await markJobFailed(client, jobId, [
-      {
-        message: "No account rows could be mapped from CSV",
+    return handleJobFailure(client, jobId, {
+      errorCode: "INGEST_NO_MAPPED_ROWS",
+      message: "No account rows could be mapped from CSV",
+      detail: {
         headers,
         profile,
         had_approved_mapping: Boolean(approved),
       },
-    ]);
-    return { ok: false, error: "no rows" };
+      transient: false,
+      attemptCount,
+    });
   }
 
   const dupMeta = assignDuplicateGroups(mapped);
@@ -278,8 +353,12 @@ export async function processIngestJob(
   );
   const c = companyRow.rows[0];
   if (!c) {
-    await markJobFailed(client, jobId, [{ message: "Company not found for ingest job" }]);
-    return { ok: false, error: "company missing" };
+    return handleJobFailure(client, jobId, {
+      errorCode: "INGEST_COMPANY_MISSING",
+      message: "Company not found for ingest job",
+      transient: false,
+      attemptCount,
+    });
   }
   const companyId = c.id;
   const companyName = c.name;
@@ -296,6 +375,7 @@ export async function processIngestJob(
 
   await client.query("BEGIN");
   try {
+    await setJobStage(client, jobId, "load_relational");
     if (approved?.type === "columns") {
       await replaceIngestMetadataFromColumnMap(
         client,
@@ -370,12 +450,17 @@ export async function processIngestJob(
         extensions_json: JSON.stringify(row.extensions),
         duplicate_group_id: dup.duplicate_group_id,
       });
+
+      if ((ri + 1) % 100 === 0 || ri === mapped.length - 1) {
+        await updateJobRowProgress(client, jobId, ri + 1, mapped.length);
+      }
     }
 
     await client.query("COMMIT");
 
     if (driver) {
       try {
+        await setJobStage(client, jobId, "project_graph");
         await mergeCompanyNode(driver, companyId, companyName, companySlug);
         await deleteAccountsForIngestJob(driver, jobId);
         const batchSize = 50;
@@ -391,8 +476,13 @@ export async function processIngestJob(
     }
   } catch (e) {
     await client.query("ROLLBACK");
-    await markJobFailed(client, jobId, [{ message: String(e) }]);
-    return { ok: false, error: "insert failed" };
+    return handleJobFailure(client, jobId, {
+      errorCode: "INGEST_LOAD_FAILED",
+      message: "Failed loading mapped rows into database",
+      detail: String(e),
+      transient: true,
+      attemptCount,
+    });
   }
 
   if (shouldDeleteIngestFileOnComplete()) {
