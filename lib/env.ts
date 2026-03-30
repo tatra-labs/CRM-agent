@@ -30,6 +30,27 @@ export function isAnthropicApiKeyConfigured(): boolean {
   return Boolean(optional("ANTHROPIC_API_KEY"));
 }
 
+/** Default LLM id for Part 2 / Part 3 agent orchestration (`plan/agent_plan.md`, `doc/agent-design.md`). */
+export function getAgentModel(): string {
+  return optional("AGENT_MODEL") ?? "claude-opus-4-6";
+}
+
+/** Tavily API key for `internet_search` tool adapters. */
+export function getTavilyApiKey(): string | undefined {
+  return optional("TAVILY_API_KEY");
+}
+
+export function isTavilyConfigured(): boolean {
+  return Boolean(getTavilyApiKey());
+}
+
+/** Embedding model id for Part 3 semantic memory; uses Anthropic API key when implemented. */
+export function getEmbeddingConfig() {
+  return {
+    model: optional("EMBEDDING_MODEL"),
+  };
+}
+
 /** Supabase — URL + keys for client/admin APIs; prefer DATABASE_URL for raw SQL from API routes. */
 export function getSupabaseConfig() {
   return {
