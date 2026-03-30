@@ -158,6 +158,27 @@ export async function listIngestJobs(
   }));
 }
 
+export async function listStaleIngestFiles(
+  client: PoolClient,
+  olderThanHours: number,
+  limit: number,
+): Promise<Array<{ id: string; storage_path: string }>> {
+  const r = await client.query<{ id: string; storage_path: string }>(
+    `
+    SELECT id, storage_path
+    FROM ingest_jobs
+    WHERE storage_path IS NOT NULL
+      AND status IN ('complete', 'failed')
+      AND updated_at < now() - ($1::text || ' hours')::interval
+    ORDER BY updated_at ASC
+    LIMIT $2
+    `,
+    [String(olderThanHours), limit],
+  );
+
+  return r.rows.filter((row) => Boolean(row.storage_path));
+}
+
 /** Return job to queue when Redis per-job lease could not be acquired (`plan/backend_plan.md` §10). */
 export async function revertJobToQueued(
   client: PoolClient,
@@ -224,6 +245,22 @@ export async function markJobComplete(
     WHERE id = $1
     `,
     [jobId, rowsProcessed, JSON.stringify(warnings)],
+  );
+}
+
+export async function clearIngestStoragePath(
+  client: PoolClient,
+  jobId: string,
+) {
+  await client.query(
+    `
+    UPDATE ingest_jobs
+    SET storage_path = NULL,
+        updated_at = now(),
+        table_metadata = COALESCE(table_metadata, '{}'::jsonb) || '{"storage_deleted":true}'::jsonb
+    WHERE id = $1
+    `,
+    [jobId],
   );
 }
 

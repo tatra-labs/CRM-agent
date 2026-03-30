@@ -121,3 +121,12 @@ export function getIngestStorageConfig() {
       deleteOnCompleteRaw === "yes",
   };
 }
+
+/** Retention window for persisted ingest files (Phase 2 lifecycle cleanup). */
+export function getIngestFileRetentionHours(): number {
+  const raw = optional("INGEST_FILE_RETENTION_HOURS");
+  if (!raw) return 24 * 7;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return 24 * 7;
+  return Math.floor(parsed);
+}
