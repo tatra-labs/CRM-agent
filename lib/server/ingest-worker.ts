@@ -56,6 +56,7 @@ import {
   redactForIngestLog,
 } from "@/lib/server/ingest-telemetry";
 import {
+  crmProjectionFromAccountDbRow,
   deleteAccountsForIngestJob,
   mergeCompanyNode,
   type CrmAccountProjection,
@@ -553,6 +554,7 @@ export async function processIngestJob(
 
   let crmRows: CrmAccountProjection[] = [];
   let rowsSkippedDuplicate = 0;
+  let rowsInsertedCount = 0;
 
   await client.query("BEGIN");
   try {
@@ -574,7 +576,8 @@ export async function processIngestJob(
 
     const priorRows = await client.query(
       `
-      SELECT account_name, display_account_name, match_key, owner, rank,
+      SELECT id, ingest_job_id, duplicate_group_id,
+             account_name, display_account_name, match_key, owner, rank,
              engagement_temperature, last_activity, state, segment, category,
              territory, extensions, tatra_row_fingerprint
       FROM accounts
@@ -582,7 +585,8 @@ export async function processIngestJob(
       `,
       [companyId],
     );
-    const existingRowFp = new Set<string>();
+    /** First Postgres row per Tatra fingerprint (relational dedupe key). */
+    const fpToAccountRow = new Map<string, Record<string, unknown>>();
     for (const raw of priorRows.rows) {
       const r = raw as Record<string, unknown>;
       const stored = r.tatra_row_fingerprint;
@@ -592,24 +596,35 @@ export async function processIngestJob(
           : fingerprintFromPersistedAccounts(companyId, [
               accountPgRowToPersisted(r),
             ]);
-      existingRowFp.add(fp);
+      if (!fpToAccountRow.has(fp)) {
+        fpToAccountRow.set(fp, r);
+      }
     }
 
     crmRows = [];
     rowsSkippedDuplicate = 0;
+    rowsInsertedCount = 0;
 
     for (let ri = 0; ri < mapped.length; ri++) {
       const row = mapped[ri]!;
       const dup = dupMeta[ri]!;
       const rowFp = fingerprintCanonicalTatraSingleRow(companyId, row);
-      if (existingRowFp.has(rowFp)) {
+      if (fpToAccountRow.has(rowFp)) {
         rowsSkippedDuplicate += 1;
+        const existingDb = fpToAccountRow.get(rowFp)!;
+        crmRows.push(
+          crmProjectionFromAccountDbRow(existingDb, {
+            companyId,
+            companyDisplayName: companyName,
+            sourceRowNumber: row.sourceRowNumber,
+            fallbackIngestJobId: jobId,
+          }),
+        );
         if ((ri + 1) % 100 === 0 || ri === mapped.length - 1) {
           await updateJobRowProgress(client, jobId, ri + 1, mapped.length);
         }
         continue;
       }
-      existingRowFp.add(rowFp);
 
       const ins = await client.query<{ id: string }>(
         `
@@ -646,6 +661,26 @@ export async function processIngestJob(
       );
 
       const id = ins.rows[0]!.id;
+      rowsInsertedCount += 1;
+      const insertedSnapshot: Record<string, unknown> = {
+        id,
+        ingest_job_id: jobId,
+        duplicate_group_id: dup.duplicate_group_id ?? null,
+        account_name: row.account_name,
+        display_account_name: row.display_account_name,
+        match_key: row.match_key,
+        owner: row.owner,
+        rank: row.rank,
+        engagement_temperature: row.engagement_temperature,
+        last_activity: row.last_activity,
+        state: row.state,
+        segment: row.segment,
+        category: row.category,
+        territory: row.territory,
+        extensions: row.extensions,
+      };
+      fpToAccountRow.set(rowFp, insertedSnapshot);
+
       crmRows.push({
         company_id: companyId,
         company_display_name: companyName,
@@ -674,7 +709,7 @@ export async function processIngestJob(
 
     if (rowsSkippedDuplicate > 0) {
       warnings.push({
-        message: `${rowsSkippedDuplicate} CSV row(s) skipped — same Tatra row already exists for this company (row fingerprint).`,
+        message: `${rowsSkippedDuplicate} CSV row(s) skipped for Postgres (Tatra fingerprint already exists). Neo4j projection still runs for those rows to repair graph drift.`,
         duplicate_rows_skipped: rowsSkippedDuplicate,
       });
     }
@@ -737,7 +772,8 @@ export async function processIngestJob(
     total_ms: timer.totalMs(),
     source_rows: records.length,
     mapped_rows: mapped.length,
-    rows_inserted: crmRows.length,
+    rows_inserted: rowsInsertedCount,
+    rows_graph_upserted: crmRows.length,
     rows_skipped_duplicate: rowsSkippedDuplicate || undefined,
     rows_in_duplicate_groups: dupCount,
     warnings_by_category: warnCats,
@@ -757,10 +793,11 @@ export async function processIngestJob(
     [jobId, canonFp],
   );
 
-  await markJobComplete(client, jobId, crmRows.length, warnings);
+  await markJobComplete(client, jobId, rowsInsertedCount, warnings);
   ingestLogEvent("info", "ingest_job_complete", {
     job_id: jobId,
-    rows_loaded: crmRows.length,
+    rows_loaded: rowsInsertedCount,
+    rows_graph_upserted: crmRows.length,
     rows_skipped_duplicate: rowsSkippedDuplicate,
     total_ms: timer.totalMs(),
     warnings_by_category: warnCats,
