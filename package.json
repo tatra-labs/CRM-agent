@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:install": "playwright install chromium",
-    "test:analyzer": "tsx --test tests/ingest-analyzer.test.ts"
+    "test:analyzer": "tsx --test tests/ingest-analyzer.test.ts",
+    "test:telemetry": "tsx --test tests/ingest-telemetry.test.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.37.0",

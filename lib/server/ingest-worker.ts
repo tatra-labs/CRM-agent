@@ -14,6 +14,7 @@ import {
 } from "@/lib/server/ingest-csv";
 import { analyzeIngestSchema } from "@/lib/server/ingest-analyzer";
 import {
+  getIngestMappingConfidenceThreshold,
   getIngestWorkerBaseBackoffSeconds,
   getIngestWorkerMaxAttempts,
 } from "@/lib/env";
@@ -39,11 +40,21 @@ import {
   markJobComplete,
   markJobFailed,
   revertJobToQueued,
+  patchIngestTelemetry,
   scheduleJobRetry,
   setJobStage,
   tryClaimJob,
   updateJobRowProgress,
 } from "@/lib/server/ingest-repository";
+import {
+  buildConfidenceSummary,
+  categorizeIngestWarnings,
+  duplicateRowsInBatchCount,
+  errorCodeToFailureCategory,
+  IngestStageTimer,
+  ingestLogEvent,
+  redactForIngestLog,
+} from "@/lib/server/ingest-telemetry";
 import {
   deleteAccountsForIngestJob,
   mergeCompanyNode,
@@ -149,6 +160,31 @@ async function handleJobFailure(
   return { ok: false, error: options.errorCode };
 }
 
+async function recordIngestFailureTelemetry(
+  client: PoolClient,
+  jobId: string,
+  timer: IngestStageTimer,
+  errorCode: string,
+  failureStage: string,
+): Promise<void> {
+  await patchIngestTelemetry(client, jobId, {
+    stages_ms: timer.stages_ms,
+    total_ms: timer.totalMs(),
+    failure_stage: failureStage,
+    failure_category: errorCodeToFailureCategory(errorCode),
+    last_error_code: errorCode,
+  });
+  const payload = redactForIngestLog({
+    job_id: jobId,
+    error_code: errorCode,
+    failure_stage: failureStage,
+    failure_category: errorCodeToFailureCategory(errorCode),
+    stages_ms: timer.stages_ms,
+    total_ms: timer.totalMs(),
+  }) as Record<string, unknown>;
+  ingestLogEvent("warn", "ingest_job_failed", payload);
+}
+
 /** Per-job Redis lease — optional (`plan/backend_plan.md` §10). */
 async function withIngestJobLease(
   client: PoolClient,
@@ -187,9 +223,24 @@ export async function processIngestJob(
   return withIngestJobLease(client, jobId, async () => {
   const job = claimed;
   const attemptCount = job.attempt_count ?? 1;
+  const timer = new IngestStageTimer();
+  const runStartedAt = new Date().toISOString();
+  const confidenceThreshold = getIngestMappingConfidenceThreshold();
+  await patchIngestTelemetry(client, jobId, { run_started_at: runStartedAt });
+  ingestLogEvent("info", "ingest_job_claimed", {
+    job_id: jobId,
+    attempt_count: attemptCount,
+  });
 
   const storagePath = job.storage_path;
   if (!storagePath) {
+    await recordIngestFailureTelemetry(
+      client,
+      jobId,
+      timer,
+      "INGEST_STORAGE_PATH_MISSING",
+      "preflight",
+    );
     return handleJobFailure(client, jobId, {
       errorCode: "INGEST_STORAGE_PATH_MISSING",
       message: "Ingest job has no storage_path",
@@ -204,6 +255,14 @@ export async function processIngestJob(
   try {
     content = await readIngestFileText(storagePath);
   } catch {
+    timer.tick("storage_read");
+    await recordIngestFailureTelemetry(
+      client,
+      jobId,
+      timer,
+      "INGEST_FILE_READ_FAILED",
+      "storage_read",
+    );
     return handleJobFailure(client, jobId, {
       errorCode: "INGEST_FILE_READ_FAILED",
       message: "Stored CSV file could not be read",
@@ -212,11 +271,20 @@ export async function processIngestJob(
       attemptCount,
     });
   }
+  timer.tick("storage_read");
 
   let records: Record<string, string>[];
   try {
     records = parseCsvContent(content);
   } catch (e) {
+    timer.tick("csv_parse");
+    await recordIngestFailureTelemetry(
+      client,
+      jobId,
+      timer,
+      "INGEST_PARSE_FAILED",
+      "csv_parse",
+    );
     return handleJobFailure(client, jobId, {
       errorCode: "INGEST_PARSE_FAILED",
       message: "CSV parse failed",
@@ -225,8 +293,16 @@ export async function processIngestJob(
       attemptCount,
     });
   }
+  timer.tick("csv_parse");
 
   if (records.length === 0) {
+    await recordIngestFailureTelemetry(
+      client,
+      jobId,
+      timer,
+      "INGEST_EMPTY_CSV",
+      "csv_parse",
+    );
     return handleJobFailure(client, jobId, {
       errorCode: "INGEST_EMPTY_CSV",
       message: "CSV has no data rows",
@@ -266,13 +342,19 @@ export async function processIngestJob(
     analyzerResult = analyzeIngestSchema(records, headers);
     await replaceIngestMetadataFromAnalysis(client, jobId, analyzerResult);
     if (analyzerResult.reviewRequired) {
+      timer.tick("mapping");
       const proposedPatch = {
         mapping: {
           columns: analyzerResult.tatra,
           extensions: analyzerResult.extensions,
         },
       };
+      const baseTm =
+        job.table_metadata && typeof job.table_metadata === "object"
+          ? ({ ...job.table_metadata } as Record<string, unknown>)
+          : {};
       const ok = await markJobAwaitingReview(client, jobId, {
+        ...baseTm,
         headers,
         row_count: records.length,
         sample_rows: records.slice(0, 3),
@@ -280,11 +362,28 @@ export async function processIngestJob(
         missing_required: analyzerResult.missingRequired,
         conflicts: analyzerResult.conflicts,
         proposed_mapping: proposedPatch.mapping,
+        telemetry: {
+          run_started_at: runStartedAt,
+          stages_ms: timer.stages_ms,
+          total_ms: timer.totalMs(),
+          source_rows: records.length,
+          confidence_summary: buildConfidenceSummary(
+            analyzerResult,
+            confidenceThreshold,
+          ),
+        },
       }, {
         blockingReasons: analyzerResult.reviewReasons,
         proposedPatch,
       });
       if (!ok) {
+        await recordIngestFailureTelemetry(
+          client,
+          jobId,
+          timer,
+          "INGEST_REVIEW_TRANSITION_FAILED",
+          "mapping",
+        );
         return handleJobFailure(client, jobId, {
           errorCode: "INGEST_REVIEW_TRANSITION_FAILED",
           message: "Failed transitioning job to awaiting_review",
@@ -292,6 +391,10 @@ export async function processIngestJob(
           attemptCount,
         });
       }
+      ingestLogEvent("info", "ingest_job_awaiting_review", {
+        job_id: jobId,
+        review_reasons: analyzerResult.reviewReasons,
+      });
       return { ok: true, awaiting_review: true };
     }
 
@@ -303,6 +406,7 @@ export async function processIngestJob(
   }
 
   if (profile === "unknown" && !approved && (!mapped || mapped.length === 0)) {
+    timer.tick("mapping");
     const proposedPatch = {
       mapping: {
         columns: {
@@ -310,17 +414,35 @@ export async function processIngestJob(
         },
       },
     };
+    const baseTmUnknown =
+      job.table_metadata && typeof job.table_metadata === "object"
+        ? ({ ...job.table_metadata } as Record<string, unknown>)
+        : {};
     const ok = await markJobAwaitingReview(client, jobId, {
+      ...baseTmUnknown,
       headers,
       row_count: records.length,
       sample_rows: records.slice(0, 3),
       review_hint:
         'PATCH with body { "mapping": { "preset": "company_a" } } or { "mapping": { "columns": { "account_name": "<CSV header>", ... }, "extensions": { "ext_key": "<header>" } } }',
+      telemetry: {
+        run_started_at: runStartedAt,
+        stages_ms: timer.stages_ms,
+        total_ms: timer.totalMs(),
+        source_rows: records.length,
+      },
     }, {
       blockingReasons: ["UNSUPPORTED_FILE_SHAPE"],
       proposedPatch,
     });
     if (!ok) {
+      await recordIngestFailureTelemetry(
+        client,
+        jobId,
+        timer,
+        "INGEST_REVIEW_TRANSITION_FAILED",
+        "mapping",
+      );
       return handleJobFailure(client, jobId, {
         errorCode: "INGEST_REVIEW_TRANSITION_FAILED",
         message: "Failed transitioning job to awaiting_review",
@@ -328,10 +450,22 @@ export async function processIngestJob(
         attemptCount,
       });
     }
+    ingestLogEvent("info", "ingest_job_awaiting_review", {
+      job_id: jobId,
+      review_reasons: ["UNSUPPORTED_FILE_SHAPE"],
+    });
     return { ok: true, awaiting_review: true };
   }
 
   if (!mapped || mapped.length === 0) {
+    timer.tick("mapping");
+    await recordIngestFailureTelemetry(
+      client,
+      jobId,
+      timer,
+      "INGEST_NO_MAPPED_ROWS",
+      "mapping",
+    );
     return handleJobFailure(client, jobId, {
       errorCode: "INGEST_NO_MAPPED_ROWS",
       message: "No account rows could be mapped from CSV",
@@ -346,6 +480,7 @@ export async function processIngestJob(
   }
 
   const dupMeta = assignDuplicateGroups(mapped);
+  timer.tick("mapping");
 
   const companyRow = await client.query<{ id: string; name: string; slug: string }>(
     `SELECT id, name, slug FROM companies WHERE id = $1`,
@@ -353,6 +488,13 @@ export async function processIngestJob(
   );
   const c = companyRow.rows[0];
   if (!c) {
+    await recordIngestFailureTelemetry(
+      client,
+      jobId,
+      timer,
+      "INGEST_COMPANY_MISSING",
+      "mapping",
+    );
     return handleJobFailure(client, jobId, {
       errorCode: "INGEST_COMPANY_MISSING",
       message: "Company not found for ingest job",
@@ -457,6 +599,7 @@ export async function processIngestJob(
     }
 
     await client.query("COMMIT");
+    timer.tick("load_relational");
 
     if (driver) {
       try {
@@ -474,8 +617,17 @@ export async function processIngestJob(
         });
       }
     }
+    timer.tick("project_graph");
   } catch (e) {
     await client.query("ROLLBACK");
+    timer.tick("load_relational");
+    await recordIngestFailureTelemetry(
+      client,
+      jobId,
+      timer,
+      "INGEST_LOAD_FAILED",
+      "load_relational",
+    );
     return handleJobFailure(client, jobId, {
       errorCode: "INGEST_LOAD_FAILED",
       message: "Failed loading mapped rows into database",
@@ -495,8 +647,34 @@ export async function processIngestJob(
       });
     }
   }
+  timer.tick("finalize");
+
+  const dupCount = duplicateRowsInBatchCount(dupMeta);
+  const warnCats = categorizeIngestWarnings(warnings);
+  await patchIngestTelemetry(client, jobId, {
+    stages_ms: timer.stages_ms,
+    total_ms: timer.totalMs(),
+    source_rows: records.length,
+    mapped_rows: mapped.length,
+    rows_in_duplicate_groups: dupCount,
+    warnings_by_category: warnCats,
+    ...(analyzerResult
+      ? {
+          confidence_summary: buildConfidenceSummary(
+            analyzerResult,
+            confidenceThreshold,
+          ),
+        }
+      : {}),
+  });
 
   await markJobComplete(client, jobId, mapped.length, warnings);
+  ingestLogEvent("info", "ingest_job_complete", {
+    job_id: jobId,
+    rows_loaded: mapped.length,
+    total_ms: timer.totalMs(),
+    warnings_by_category: warnCats,
+  });
   return { ok: true };
   });
 }

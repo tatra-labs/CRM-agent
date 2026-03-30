@@ -157,3 +157,19 @@ export function getIngestWorkerBaseBackoffSeconds(): number {
   if (!Number.isFinite(parsed) || parsed < 1) return 30;
   return Math.min(3600, Math.floor(parsed));
 }
+
+/** When true, status API may include extended telemetry fields from `table_metadata`. */
+export function getIngestTelemetryVerbose(): boolean {
+  const raw = optional("INGEST_TELEMETRY_VERBOSE");
+  if (!raw) return false;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/** Redact CSV cell values in structured ingest logs (not persisted metadata). */
+export function getIngestLogRedactRowSamples(): boolean {
+  const raw = optional("INGEST_LOG_REDACT_ROW_SAMPLES");
+  if (!raw) return true;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}

@@ -177,6 +177,8 @@ export const ingestJobStatusSchema = z
     warnings: z.array(z.unknown()).optional(),
     table_metadata: z.record(z.string(), z.unknown()).optional(),
     field_status: z.record(z.string(), z.unknown()).optional(),
+    /** Phase 6: duplicate of `table_metadata.telemetry` (sanitized) for quick inspection. */
+    observability: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough();
 

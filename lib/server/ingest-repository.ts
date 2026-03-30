@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 
 import type { IngestJobStatus } from "@/lib/types/api";
+import { sanitizeTelemetryForStatus } from "@/lib/server/ingest-telemetry";
 
 export type IngestJobRecord = {
   id: string;
@@ -270,6 +271,28 @@ export async function updateJobRowProgress(
   );
 }
 
+/** Deep-merge into `table_metadata.telemetry` (jsonb) for observability (Phase 6). */
+export async function patchIngestTelemetry(
+  client: PoolClient,
+  jobId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await client.query(
+    `
+    UPDATE ingest_jobs
+    SET table_metadata = jsonb_set(
+      COALESCE(table_metadata, '{}'::jsonb),
+      '{telemetry}',
+      COALESCE(table_metadata->'telemetry', '{}'::jsonb) || $2::jsonb,
+      true
+    ),
+    updated_at = now()
+    WHERE id = $1
+    `,
+    [jobId, JSON.stringify(patch)],
+  );
+}
+
 export async function markJobComplete(
   client: PoolClient,
   jobId: string,
@@ -453,6 +476,118 @@ export async function applyReviewAndRequeue(
   return true;
 }
 
+export type IngestOperationalMetrics = {
+  window_hours: number;
+  jobs_created_in_window: number;
+  counts_by_status: Record<string, number>;
+  complete_with_duration_sample: number;
+  duration_ms: {
+    avg: number | null;
+    p50: number | null;
+    p95: number | null;
+  };
+  failure_rate: number | null;
+  /** Share of jobs created in the window whose current status is `awaiting_review`. */
+  review_required_rate: number | null;
+  awaiting_review_now: number;
+};
+
+/** Aggregates for internal ops dashboard (Phase 6). */
+export async function getIngestOperationalMetrics(
+  client: PoolClient,
+  windowHours: number,
+): Promise<IngestOperationalMetrics> {
+  const safeHours = Math.min(168, Math.max(1, Math.floor(windowHours)));
+  const wh = String(safeHours);
+
+  const statusRows = await client.query<{ status: string; n: string }>(
+    `
+    SELECT status, COUNT(*)::text AS n
+    FROM ingest_jobs
+    WHERE created_at >= now() - ($1::text || ' hours')::interval
+    GROUP BY status
+    `,
+    [wh],
+  );
+
+  const counts_by_status: Record<string, number> = {};
+  let jobs_created_in_window = 0;
+  for (const row of statusRows.rows) {
+    const n = Number(row.n);
+    counts_by_status[row.status] = n;
+    jobs_created_in_window += n;
+  }
+
+  const dur = await client.query<{ avg: string | null; p50: string | null; p95: string | null; n: string }>(
+    `
+    SELECT
+      AVG((table_metadata->'telemetry'->>'total_ms')::double precision)::text AS avg,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY (table_metadata->'telemetry'->>'total_ms')::double precision)::text AS p50,
+      percentile_cont(0.95) WITHIN GROUP (ORDER BY (table_metadata->'telemetry'->>'total_ms')::double precision)::text AS p95,
+      COUNT(*)::text AS n
+    FROM ingest_jobs
+    WHERE status = 'complete'
+      AND created_at >= now() - ($1::text || ' hours')::interval
+      AND (table_metadata->'telemetry'->>'total_ms') IS NOT NULL
+      AND (table_metadata->'telemetry'->>'total_ms') ~ '^[0-9]+(\\.[0-9]+)?$'
+    `,
+    [wh],
+  );
+
+  const d0 = dur.rows[0];
+  const complete_with_duration_sample = d0 ? Number(d0.n) : 0;
+
+  const failComplete = await client.query<{ failed: string; complete: string }>(
+    `
+    SELECT
+      COUNT(*) FILTER (WHERE status = 'failed')::text AS failed,
+      COUNT(*) FILTER (WHERE status = 'complete')::text AS complete
+    FROM ingest_jobs
+    WHERE created_at >= now() - ($1::text || ' hours')::interval
+      AND status IN ('failed', 'complete')
+    `,
+    [wh],
+  );
+  const fc = failComplete.rows[0];
+  const failed = fc ? Number(fc.failed) : 0;
+  const complete = fc ? Number(fc.complete) : 0;
+  const denom = failed + complete;
+  const failure_rate =
+    denom > 0 ? Number((failed / denom).toFixed(4)) : null;
+
+  const ar = await client.query<{ n: string }>(
+    `SELECT COUNT(*)::text AS n FROM ingest_jobs WHERE status = 'awaiting_review'`,
+  );
+
+  const reviewRateRow = await client.query<{ r: string | null }>(
+    `
+    SELECT
+      (COUNT(*) FILTER (WHERE status = 'awaiting_review')::float
+        / NULLIF(COUNT(*)::float, 0))::text AS r
+    FROM ingest_jobs
+    WHERE created_at >= now() - ($1::text || ' hours')::interval
+    `,
+    [wh],
+  );
+
+  const rr = reviewRateRow.rows[0]?.r;
+
+  return {
+    window_hours: safeHours,
+    jobs_created_in_window,
+    counts_by_status,
+    complete_with_duration_sample,
+    duration_ms: {
+      avg: d0?.avg != null ? Number(d0.avg) : null,
+      p50: d0?.p50 != null ? Number(d0.p50) : null,
+      p95: d0?.p95 != null ? Number(d0.p95) : null,
+    },
+    failure_rate,
+    review_required_rate: rr != null && rr !== "" ? Number(rr) : null,
+    awaiting_review_now: ar.rows[0] ? Number(ar.rows[0].n) : 0,
+  };
+}
+
 export function jobToStatusPayload(
   job: IngestJobRecord,
 ): IngestJobStatus {
@@ -460,6 +595,17 @@ export function jobToStatusPayload(
   const overallProgress = computeOverallProgress(job);
   const updatedAtIso =
     job.updated_at instanceof Date ? job.updated_at.toISOString() : String(job.updated_at);
+
+  const tm =
+    job.table_metadata && typeof job.table_metadata === "object"
+      ? (job.table_metadata as Record<string, unknown>)
+      : {};
+  const rawTel = tm.telemetry;
+  const observability = sanitizeTelemetryForStatus(
+    typeof rawTel === "object" && rawTel !== null
+      ? (rawTel as Record<string, unknown>)
+      : undefined,
+  );
 
   return {
     job_id: job.id,
@@ -473,13 +619,13 @@ export function jobToStatusPayload(
     stage_updated_at: updatedAtIso,
     errors: Array.isArray(job.errors) ? job.errors : [],
     warnings: Array.isArray(job.warnings) ? job.warnings : [],
-    table_metadata:
-      job.table_metadata && typeof job.table_metadata === "object"
-        ? (job.table_metadata as Record<string, unknown>)
-        : {},
+    table_metadata: tm,
     field_status:
       job.field_status && typeof job.field_status === "object"
         ? (job.field_status as Record<string, unknown>)
         : {},
+    ...(observability && Object.keys(observability).length > 0
+      ? { observability }
+      : {}),
   };
 }
