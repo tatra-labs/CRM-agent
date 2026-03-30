@@ -38,3 +38,15 @@ export type {
   SupervisorLoopOptionsPart2,
   SupervisorStepEventPart2,
 } from "@/lib/server/agent-part2/supervisor";
+export { extractFirstJsonObject } from "@/lib/server/agent-part2/parse-model-json";
+export { buildScopedSqlQuery } from "@/lib/server/agent-part2/sql-scope";
+export { InMemoryTcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
+export { createPart2ToolAdapters } from "@/lib/server/agent-part2/tool-adapters";
+export type {
+  CreatePart2ToolAdaptersInput,
+  Part2ToolCallLogEntry,
+} from "@/lib/server/agent-part2/tool-adapters";
+export { summarizeTabularResult } from "@/lib/server/agent-part2/summarize-tool-result";
+export * from "@/lib/server/agent-part2/agents";
+export { runAskPart2 } from "@/lib/server/agent-part2/run-ask-part2";
+export { createPart2ChildRunners } from "@/lib/server/agent-part2/child-runners";

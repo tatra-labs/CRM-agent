@@ -4,11 +4,12 @@ import { z } from "zod";
 import { resolveAuth } from "@/lib/server/auth";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
+import { runAskPart2 } from "@/lib/server/agent-part2/run-ask-part2";
 import { normalizeSessionCompanyScope } from "@/lib/server/session-scope";
-import { buildPlaceholderTrace } from "@/lib/server/trace-stub";
 import { elapsedMsSince } from "@/lib/server/timing";
 
 import type { AskResponse } from "@/lib/types/api";
+import type { CompanyId } from "@/lib/types/api";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -53,23 +54,20 @@ export async function POST(request: Request) {
     }
   }
 
-  const trace = buildPlaceholderTrace(
-    elapsedMsSince(started),
-    frozenScope,
-  );
+  const body: AskResponse = await runAskPart2({
+    question: parsed.data.question,
+    sessionCompanyScope: frozenScope as CompanyId[],
+  });
 
-  const body: AskResponse = {
-    answer: {
-      type: "stub",
-      not_implemented: true,
-      message: "Ask agent not configured for this deployment.",
-    },
-    evidence_summary:
-      "No retrieval or LLM run in backend-only phase (see plan/backend_plan.md §8).",
-    trace,
-    ui_payload: null,
-    meta: { not_implemented: true },
+  const withLatency: AskResponse = {
+    ...body,
+    trace: body.trace
+      ? {
+          ...body.trace,
+          latency_ms: elapsedMsSince(started),
+        }
+      : body.trace,
   };
 
-  return NextResponse.json(body);
+  return NextResponse.json(withLatency);
 }
