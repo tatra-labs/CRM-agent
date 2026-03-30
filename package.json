@@ -20,7 +20,7 @@
     "test:analyzer": "tsx --test tests/ingest-analyzer.test.ts",
     "test:telemetry": "tsx --test tests/ingest-telemetry.test.ts",
     "test:ingest": "tsx --test tests/ingest-analyzer.test.ts tests/ingest-telemetry.test.ts tests/ingest-csv.test.ts tests/ingest-content-fingerprint.test.ts tests/ingest-canonical-fingerprint.test.ts tests/ingest-review-schema.test.ts tests/ingest-status-progress.test.ts",
-    "test:agents": "tsx --test tests/agent-part2-schemas.test.ts tests/agent-part3-schemas.test.ts tests/agent-part3-persistence.test.ts tests/agent-part2-prompt-builder.test.ts tests/agent-part3-prompt-builder.test.ts"
+    "test:agents": "tsx --test tests/agent-part2-schemas.test.ts tests/agent-part3-schemas.test.ts tests/agent-part3-persistence.test.ts tests/agent-part2-prompt-builder.test.ts tests/agent-part3-prompt-builder.test.ts tests/agent-part2-supervisor.test.ts tests/agent-part3-supervisor.test.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.37.0",

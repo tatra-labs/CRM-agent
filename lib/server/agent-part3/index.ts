@@ -14,3 +14,28 @@ export {
 } from "@/lib/server/agent-part3/prompts/registry";
 export type { PromptAgentKeyPart3, PromptTemplatePart3 } from "@/lib/server/agent-part3/prompts/registry";
 export { SUPERVISOR_PROCEDURAL_MEMORY_PART3_V1 } from "@/lib/server/agent-part3/prompts/procedural-supervisor";
+export { evaluateSufficiencyPart3 } from "@/lib/server/agent-part3/sufficiency";
+export type {
+  FulfilledSourcePart3,
+  SufficiencyInputPart3,
+  SufficiencyResultPart3,
+} from "@/lib/server/agent-part3/sufficiency";
+export {
+  dispatchChildPart3,
+  mergePlanPart3,
+  resolveChildTargetPart3,
+} from "@/lib/server/agent-part3/dispatcher";
+export type {
+  DispatchChildPart3Input,
+  SupervisorChildDepsPart3,
+  TcrcManagementChildResultPart3,
+} from "@/lib/server/agent-part3/dispatcher";
+export {
+  runSupervisorTurnPart3,
+} from "@/lib/server/agent-part3/supervisor";
+export type {
+  SupervisorDecideContextPart3,
+  SupervisorLoopDepsPart3,
+  SupervisorLoopOptionsPart3,
+  SupervisorStepEventPart3,
+} from "@/lib/server/agent-part3/supervisor";
