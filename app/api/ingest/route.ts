@@ -1,7 +1,3 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -9,6 +5,7 @@ import { resolveOrCreateCompany } from "@/lib/server/company-resolve";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
 import { insertIngestJob, listIngestJobs } from "@/lib/server/ingest-repository";
+import { putIngestFile, storageMetadataForTable } from "@/lib/server/ingest-storage";
 import { resolveAuth } from "@/lib/server/auth";
 
 import type { IngestJobAcceptResponse, IngestListResponse } from "@/lib/types/api";
@@ -83,21 +80,52 @@ export async function POST(request: Request) {
   try {
     const company = await resolveOrCreateCompany(client, companyName);
 
-    const dir = path.join(os.tmpdir(), "tatra-ingest");
-    await mkdir(dir, { recursive: true });
-
     const { id: jobId } = await insertIngestJob(client, {
       companyId: company.id,
       filename,
       storagePath: null,
     });
 
-    const storagePath = path.join(dir, `${jobId}.csv`);
-    await writeFile(storagePath, buf);
+    let putResult;
+    try {
+      putResult = await putIngestFile(jobId, filename, buf);
+    } catch (error) {
+      await client.query(
+        `UPDATE ingest_jobs
+         SET status = 'failed',
+             stage = null,
+             errors = $2::jsonb,
+             updated_at = now()
+         WHERE id = $1`,
+        [
+          jobId,
+          JSON.stringify([
+            {
+              message: "Failed to persist uploaded CSV to durable storage",
+              detail: String(error),
+            },
+          ]),
+        ],
+      );
+      return jsonError(
+        502,
+        "INGEST_STORAGE_PERSIST_FAILED",
+        "Upload accepted but file persistence failed",
+        { job_id: jobId },
+      );
+    }
+
+    const mergedTableMetadata = JSON.stringify(
+      storageMetadataForTable(putResult.backend, putResult.bytes),
+    );
 
     await client.query(
-      `UPDATE ingest_jobs SET storage_path = $2, updated_at = now() WHERE id = $1`,
-      [jobId, storagePath],
+      `UPDATE ingest_jobs
+       SET storage_path = $2,
+           table_metadata = COALESCE(table_metadata, '{}'::jsonb) || $3::jsonb,
+           updated_at = now()
+       WHERE id = $1`,
+      [jobId, putResult.storagePath, mergedTableMetadata],
     );
 
     const body: IngestJobAcceptResponse = {

@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 
 import type { PoolClient } from "pg";
 
@@ -17,6 +16,11 @@ import {
   replaceIngestMetadataFromColumnMap,
   replaceStubIngestMetadata,
 } from "@/lib/server/ingest-mapping-repository";
+import {
+  deleteIngestFile,
+  readIngestFileText,
+  shouldDeleteIngestFileOnComplete,
+} from "@/lib/server/ingest-storage";
 import {
   getOptionalRedis,
   releaseIngestJobLease,
@@ -145,7 +149,7 @@ export async function processIngestJob(
 
   let content: string;
   try {
-    content = await readFile(storagePath, "utf8");
+    content = await readIngestFileText(storagePath);
   } catch {
     await markJobFailed(client, jobId, [
       { message: "Stored CSV file could not be read", path: storagePath },
@@ -339,6 +343,17 @@ export async function processIngestJob(
     await client.query("ROLLBACK");
     await markJobFailed(client, jobId, [{ message: String(e) }]);
     return { ok: false, error: "insert failed" };
+  }
+
+  if (shouldDeleteIngestFileOnComplete()) {
+    try {
+      await deleteIngestFile(storagePath);
+    } catch (e) {
+      warnings.push({
+        message: "Input file cleanup failed after completion",
+        detail: String(e),
+      });
+    }
   }
 
   await markJobComplete(client, jobId, mapped.length, warnings);

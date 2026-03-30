@@ -104,3 +104,20 @@ export function isLangfuseConfigured(): boolean {
 export function getCronSecret(): string | undefined {
   return optional("CRON_SECRET");
 }
+
+/** Ingest storage backend config (Phase 2 durable storage). */
+export function getIngestStorageConfig() {
+  const backend = (optional("INGEST_STORAGE_BACKEND") ?? "local").toLowerCase();
+  const deleteOnCompleteRaw = (optional("INGEST_DELETE_FILE_ON_COMPLETE") ?? "")
+    .toLowerCase()
+    .trim();
+  return {
+    backend: backend === "supabase" ? ("supabase" as const) : ("local" as const),
+    bucket: optional("INGEST_STORAGE_BUCKET") ?? "ingest",
+    prefix: optional("INGEST_STORAGE_PREFIX") ?? "tatra",
+    deleteOnComplete:
+      deleteOnCompleteRaw === "1" ||
+      deleteOnCompleteRaw === "true" ||
+      deleteOnCompleteRaw === "yes",
+  };
+}
