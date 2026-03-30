@@ -153,6 +153,8 @@ export const ingestJobAcceptResponseSchema = z.object({
   delivery_mode: z.enum(["inline", "async"]).optional(),
   /** Present when `delivery_mode` is `inline` — terminal or in-progress state after worker. */
   final_status: z.string().optional(),
+  /** True when bytes + company matched an existing non-failed job — no new job or DB writes. */
+  deduplicated: z.boolean().optional(),
 });
 
 export type IngestJobAcceptResponse = z.infer<

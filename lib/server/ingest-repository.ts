@@ -98,17 +98,58 @@ export async function insertIngestJob(
     companyId: string;
     filename: string;
     storagePath: string | null;
+    contentSha256: string;
+    canonicalFingerprint: string | null;
   },
 ): Promise<{ id: string }> {
   const r = await client.query<{ id: string }>(
     `
-    INSERT INTO ingest_jobs (company_id, status, filename, storage_path)
-    VALUES ($1, 'queued', $2, $3)
+    INSERT INTO ingest_jobs (
+      company_id, status, filename, storage_path, content_sha256, canonical_fingerprint
+    )
+    VALUES ($1, 'queued', $2, $3, $4, $5)
     RETURNING id
     `,
-    [params.companyId, params.filename, params.storagePath],
+    [
+      params.companyId,
+      params.filename,
+      params.storagePath,
+      params.contentSha256,
+      params.canonicalFingerprint,
+    ],
   );
   return { id: r.rows[0]!.id };
+}
+
+/**
+ * Same company already ingested this file (byte hash) or the same multiset of Tatra rows
+ * (canonical fingerprint, Company A/B preset). Any status except `failed`. Caller skips storage + worker.
+ */
+export async function findDuplicateIngestJob(
+  client: PoolClient,
+  companyId: string,
+  contentSha256: string,
+  canonicalFingerprint: string | null,
+): Promise<{ id: string; status: string } | null> {
+  const r = await client.query<{ id: string; status: string }>(
+    `
+    SELECT id, status FROM ingest_jobs
+    WHERE company_id = $1
+      AND status <> 'failed'
+      AND (
+        content_sha256 = $2
+        OR (
+          $3::text IS NOT NULL
+          AND canonical_fingerprint IS NOT NULL
+          AND canonical_fingerprint = $3
+        )
+      )
+    ORDER BY created_at ASC
+    LIMIT 1
+    `,
+    [companyId, contentSha256, canonicalFingerprint],
+  );
+  return r.rows[0] ?? null;
 }
 
 export async function getIngestJob(

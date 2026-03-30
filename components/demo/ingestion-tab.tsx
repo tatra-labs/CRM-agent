@@ -254,11 +254,13 @@ export function IngestionTab() {
       showToast(
         res.message ??
           `Job ${res.job_id.slice(0, 8)}… ${modeHint}`,
-        res.final_status === "complete"
-          ? "success"
-          : res.final_status === "failed"
-            ? "error"
-            : "info",
+        res.deduplicated
+          ? "info"
+          : res.final_status === "complete"
+            ? "success"
+            : res.final_status === "failed"
+              ? "error"
+              : "info",
       );
       setFile(null);
       setCompanyName("");

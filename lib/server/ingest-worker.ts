@@ -4,8 +4,7 @@ import type { PoolClient } from "pg";
 
 import {
   detectProfile,
-  mapCompanyARow,
-  mapCompanyBRow,
+  mapPresetProfileToRows,
   mapRowsFromColumnMap,
   parseApprovedIngestMapping,
   type MappedAccountRow,
@@ -63,6 +62,7 @@ import {
   upsertCrmAccountBatch,
 } from "@/lib/server/neo4j-crm";
 import { getOptionalNeo4jDriver } from "@/lib/server/neo4j";
+import { fingerprintCanonicalTatraIngest } from "@/lib/server/ingest-canonical-fingerprint";
 
 function assignDuplicateGroups(
   rows: MappedAccountRow[],
@@ -90,28 +90,6 @@ function assignDuplicateGroups(
         },
       };
     }
-  }
-  return out;
-}
-
-function mapRecordsToRows(
-  profile: ReturnType<typeof detectProfile>,
-  records: Record<string, string>[],
-): MappedAccountRow[] {
-  const out: MappedAccountRow[] = [];
-  if (profile === "company_a") {
-    for (let i = 0; i < records.length; i++) {
-      const m = mapCompanyARow(records[i]!, i);
-      if (m) out.push(m);
-    }
-    return out;
-  }
-  if (profile === "company_b") {
-    for (let i = 0; i < records.length; i++) {
-      const m = mapCompanyBRow(records[i]!, i);
-      if (m) out.push(m);
-    }
-    return out;
   }
   return out;
 }
@@ -334,7 +312,7 @@ export async function processIngestJob(
 
   if (mapped === null) {
     if (profile === "company_a" || profile === "company_b") {
-      mapped = mapRecordsToRows(profile, records);
+      mapped = mapPresetProfileToRows(profile, records);
     }
   }
 
@@ -720,6 +698,12 @@ export async function processIngestJob(
         }
       : {}),
   });
+
+  const canonFp = fingerprintCanonicalTatraIngest(companyId, mapped);
+  await client.query(
+    `UPDATE ingest_jobs SET canonical_fingerprint = $2 WHERE id = $1`,
+    [jobId, canonFp],
+  );
 
   await markJobComplete(client, jobId, mapped.length, warnings);
   ingestLogEvent("info", "ingest_job_complete", {

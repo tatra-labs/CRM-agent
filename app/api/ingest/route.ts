@@ -6,10 +6,20 @@ import { resolveOrCreateCompany } from "@/lib/server/company-resolve";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
 import {
+  findDuplicateIngestJob,
   getIngestJob,
   insertIngestJob,
   listIngestJobs,
 } from "@/lib/server/ingest-repository";
+import { fingerprintCanonicalTatraIngest } from "@/lib/server/ingest-canonical-fingerprint";
+import { fingerprintIngestFileContent } from "@/lib/server/ingest-content-fingerprint";
+import {
+  detectProfile,
+  mapPresetProfileToRows,
+  mapRowsFromColumnMap,
+  parseApprovedIngestMapping,
+  parseCsvContent,
+} from "@/lib/server/ingest-csv";
 import { putIngestFile, storageMetadataForTable } from "@/lib/server/ingest-storage";
 import { resolveAuth } from "@/lib/server/auth";
 import { processIngestJob } from "@/lib/server/ingest-worker";
@@ -64,6 +74,7 @@ export async function POST(request: Request) {
 
   const fileEntry = formData.get("file");
   const companyNameRaw = formData.get("company_name");
+  const ingestMappingRaw = formData.get("ingest_mapping");
 
   if (!(fileEntry instanceof File) || fileEntry.size === 0) {
     return jsonError(400, "VALIDATION", "Field `file` must be a non-empty CSV upload");
@@ -81,15 +92,81 @@ export async function POST(request: Request) {
     fileEntry.name && fileEntry.name.length > 0 ? fileEntry.name : "upload.csv";
 
   const buf = Buffer.from(await fileEntry.arrayBuffer());
+  const contentSha256 = fingerprintIngestFileContent(buf);
+
+  let records: Record<string, string>[];
+  try {
+    records = parseCsvContent(buf.toString("utf8"));
+  } catch {
+    return jsonError(400, "VALIDATION", "CSV could not be parsed");
+  }
+  if (records.length === 0) {
+    return jsonError(400, "VALIDATION", "CSV has no data rows");
+  }
+
+  const profile = detectProfile(Object.keys(records[0]!));
+
+  let mappingHint: ReturnType<typeof parseApprovedIngestMapping> = null;
+  if (typeof ingestMappingRaw === "string" && ingestMappingRaw.trim()) {
+    try {
+      mappingHint = parseApprovedIngestMapping(JSON.parse(ingestMappingRaw));
+    } catch {
+      /* invalid JSON or shape — dedupe falls back to byte hash + auto-detected profile */
+    }
+  }
 
   const client = await pool.connect();
   try {
     const company = await resolveOrCreateCompany(client, companyName);
 
+    let canonicalFingerprintResolved: string | null = null;
+    if (mappingHint?.type === "columns") {
+      const mappedHint = mapRowsFromColumnMap(
+        records,
+        mappingHint.tatra,
+        mappingHint.extensions,
+      );
+      if (mappedHint.length > 0) {
+        canonicalFingerprintResolved = fingerprintCanonicalTatraIngest(
+          company.id,
+          mappedHint,
+        );
+      }
+    } else if (mappingHint?.type === "preset") {
+      canonicalFingerprintResolved = fingerprintCanonicalTatraIngest(
+        company.id,
+        mapPresetProfileToRows(mappingHint.preset, records),
+      );
+    } else if (profile === "company_a" || profile === "company_b") {
+      canonicalFingerprintResolved = fingerprintCanonicalTatraIngest(
+        company.id,
+        mapPresetProfileToRows(profile, records),
+      );
+    }
+
+    const existing = await findDuplicateIngestJob(
+      client,
+      company.id,
+      contentSha256,
+      canonicalFingerprintResolved,
+    );
+    if (existing) {
+      const body: IngestJobAcceptResponse = {
+        job_id: existing.id,
+        status: existing.status,
+        deduplicated: true,
+        message:
+          "Already ingested for this company: same CSV bytes and/or the same Tatra account data. No new job or database changes.",
+      };
+      return NextResponse.json(body, { status: 200 });
+    }
+
     const { id: jobId } = await insertIngestJob(client, {
       companyId: company.id,
       filename,
       storagePath: null,
+      contentSha256,
+      canonicalFingerprint: canonicalFingerprintResolved,
     });
 
     let putResult;

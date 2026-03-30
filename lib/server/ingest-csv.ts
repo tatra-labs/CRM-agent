@@ -259,3 +259,23 @@ export function mapCompanyBRow(
     extensions,
   };
 }
+
+/** Company A / B preset shapes only (`detectProfile`); used by worker and upload dedupe. */
+export function mapPresetProfileToRows(
+  profile: "company_a" | "company_b",
+  records: Record<string, string>[],
+): MappedAccountRow[] {
+  const out: MappedAccountRow[] = [];
+  if (profile === "company_a") {
+    for (let i = 0; i < records.length; i++) {
+      const m = mapCompanyARow(records[i]!, i);
+      if (m) out.push(m);
+    }
+    return out;
+  }
+  for (let i = 0; i < records.length; i++) {
+    const m = mapCompanyBRow(records[i]!, i);
+    if (m) out.push(m);
+  }
+  return out;
+}
