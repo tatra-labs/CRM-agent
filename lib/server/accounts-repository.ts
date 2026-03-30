@@ -35,6 +35,8 @@ function formatDate(value: unknown): string | null {
 function rowToAccount(row: Record<string, unknown>): AccountRow {
   return {
     id: String(row.id),
+    company_name:
+      row.company_name == null ? undefined : String(row.company_name),
     account_name: String(row.account_name),
     owner: row.owner == null ? null : String(row.owner),
     rank: row.rank == null ? null : String(row.rank),
@@ -121,6 +123,7 @@ export async function listAccounts(
   const listSql = `
     SELECT
       a.id,
+      c.name AS company_name,
       a.account_name,
       a.owner,
       a.rank,

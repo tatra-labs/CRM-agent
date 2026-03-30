@@ -88,6 +88,8 @@ export type TraceEnvelope = z.infer<typeof traceEnvelopeSchema>;
 export const accountRowSchema = z
   .object({
     id: z.string(),
+    /** Owning company display name (from `companies.name` via join). */
+    company_name: z.string().optional(),
     account_name: z.string(),
     owner: z.string().nullable().optional(),
     rank: z.string().nullable().optional(),
