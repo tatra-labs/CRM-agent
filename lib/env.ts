@@ -130,3 +130,14 @@ export function getIngestFileRetentionHours(): number {
   if (!Number.isFinite(parsed) || parsed < 1) return 24 * 7;
   return Math.floor(parsed);
 }
+
+/** Confidence threshold for auto-accepting analyzer mappings (Phase 3). */
+export function getIngestMappingConfidenceThreshold(): number {
+  const raw = optional("INGEST_MAPPING_CONFIDENCE_THRESHOLD");
+  if (!raw) return 0.75;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 0.75;
+  if (parsed < 0.1) return 0.1;
+  if (parsed > 0.99) return 0.99;
+  return parsed;
+}

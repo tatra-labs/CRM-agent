@@ -12,7 +12,9 @@ import {
   parseCsvContent,
   type CsvProfile,
 } from "@/lib/server/ingest-csv";
+import { analyzeIngestSchema } from "@/lib/server/ingest-analyzer";
 import {
+  replaceIngestMetadataFromAnalysis,
   replaceIngestMetadataFromColumnMap,
   replaceStubIngestMetadata,
 } from "@/lib/server/ingest-mapping-repository";
@@ -181,6 +183,7 @@ export async function processIngestJob(
   }
 
   let mapped: MappedAccountRow[] | null = null;
+  let analyzerResult: ReturnType<typeof analyzeIngestSchema> | null = null;
 
   if (approved?.type === "columns") {
     mapped = mapRowsFromColumnMap(
@@ -194,6 +197,35 @@ export async function processIngestJob(
     if (profile === "company_a" || profile === "company_b") {
       mapped = mapRecordsToRows(profile, records);
     }
+  }
+
+  if (mapped === null && !approved) {
+    analyzerResult = analyzeIngestSchema(records, headers);
+    await replaceIngestMetadataFromAnalysis(client, jobId, analyzerResult);
+    if (analyzerResult.reviewRequired) {
+      const ok = await markJobAwaitingReview(client, jobId, {
+        headers,
+        row_count: records.length,
+        sample_rows: records.slice(0, 3),
+        review_reasons: analyzerResult.reviewReasons,
+        missing_required: analyzerResult.missingRequired,
+        conflicts: analyzerResult.conflicts,
+        proposed_mapping: {
+          columns: analyzerResult.tatra,
+          extensions: analyzerResult.extensions,
+        },
+      });
+      if (!ok) {
+        return { ok: false, error: "awaiting_review transition failed" };
+      }
+      return { ok: true, awaiting_review: true };
+    }
+
+    mapped = mapRowsFromColumnMap(
+      records,
+      analyzerResult.tatra,
+      analyzerResult.extensions,
+    );
   }
 
   if (profile === "unknown" && !approved && (!mapped || mapped.length === 0)) {
@@ -255,6 +287,8 @@ export async function processIngestJob(
         approved.tatra,
         approved.extensions,
       );
+    } else if (analyzerResult) {
+      // Already persisted before review decision; keep for deterministic audit.
     } else if (profile === "company_a" || profile === "company_b") {
       await replaceStubIngestMetadata(client, jobId, profile);
     }
