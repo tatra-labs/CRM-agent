@@ -2102,6 +2102,26 @@ body {
   line-height: 1.45;
 }
 
+.ingestion-tab__hitlCard {
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: rgba(110, 168, 255, 0.06);
+}
+
+.ingestion-tab__reasonList {
+  margin: 0.25rem 0 0.75rem 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.ingestion-tab__proposedActions {
+  display: grid;
+  gap: 0.5rem;
+}
+
 .ingestion-tab__textarea {
   width: 100%;
   box-sizing: border-box;

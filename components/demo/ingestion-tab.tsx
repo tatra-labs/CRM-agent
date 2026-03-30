@@ -119,9 +119,18 @@ function toastIngestApiError(err: unknown, showToast: ReturnType<typeof useToast
   showToast(msg, "error");
 }
 
+function asRecord(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+}
+
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
 export function IngestionTab() {
   const { showToast } = useToast();
   const ingestPrevStatusRef = useRef<string | null>(null);
+  const reviewPrefillJobRef = useRef<string | null>(null);
   const [jobs, setJobs] = useState<IngestJobSummary[]>([]);
   const [listFromFallback, setListFromFallback] = useState(false);
   const [listLoading, setListLoading] = useState(true);
@@ -289,6 +298,29 @@ export function IngestionTab() {
   const errors = jobStatus?.errors ?? [];
   const warnings = jobStatus?.warnings ?? [];
   const fieldStatus = jobStatus?.field_status;
+  const tableMeta = jobStatus?.table_metadata ?? {};
+
+  const reviewReasons = useMemo(
+    () => asStringArray(asRecord(tableMeta)?.review_reasons),
+    [tableMeta],
+  );
+  const reviewConflicts = useMemo(() => {
+    const raw = asRecord(tableMeta)?.conflicts;
+    return Array.isArray(raw) ? raw : [];
+  }, [tableMeta]);
+  const proposedMapping = useMemo(() => {
+    const raw = asRecord(tableMeta)?.proposed_mapping;
+    return asRecord(raw);
+  }, [tableMeta]);
+
+  useEffect(() => {
+    if (!selectedJobId || !jobStatus) return;
+    if (jobStatus.status !== "awaiting_review") return;
+    if (!proposedMapping) return;
+    if (reviewPrefillJobRef.current === selectedJobId) return;
+    setReviewJson(JSON.stringify({ mapping: proposedMapping }, null, 2));
+    reviewPrefillJobRef.current = selectedJobId;
+  }, [selectedJobId, jobStatus, proposedMapping]);
 
   const selectedSummary = useMemo(
     () => jobs.find((j) => j.job_id === selectedJobId),
@@ -503,6 +535,49 @@ export function IngestionTab() {
                       label="table_metadata"
                     />
                   </details>
+                ) : null}
+
+                {jobStatus.status === "awaiting_review" ? (
+                  <section className="ingestion-tab__hitlCard" aria-label="HITL context">
+                    <h3 className="ingestion-tab__h3">Review context</h3>
+                    {reviewReasons.length > 0 ? (
+                      <div>
+                        <p className="ingestion-tab__muted">Blocking reasons</p>
+                        <ul className="ingestion-tab__reasonList">
+                          {reviewReasons.map((reason) => (
+                            <li key={reason}>
+                              <code className="demo-shell__code">{reason}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    {reviewConflicts.length > 0 ? (
+                      <details className="ingestion-tab__details">
+                        <summary>Detected mapping conflicts ({reviewConflicts.length})</summary>
+                        <JsonCollapse data={reviewConflicts} label="conflicts" />
+                      </details>
+                    ) : null}
+                    {proposedMapping ? (
+                      <div className="ingestion-tab__proposedActions">
+                        <button
+                          type="button"
+                          className="ingestion-tab__btn ingestion-tab__btn--ghost"
+                          onClick={() =>
+                            setReviewJson(
+                              JSON.stringify({ mapping: proposedMapping }, null, 2),
+                            )
+                          }
+                        >
+                          Use proposed mapping
+                        </button>
+                        <details className="ingestion-tab__details">
+                          <summary>Preview proposed mapping</summary>
+                          <JsonCollapse data={proposedMapping} label="proposed_mapping" />
+                        </details>
+                      </div>
+                    ) : null}
+                  </section>
                 ) : null}
 
                 <form

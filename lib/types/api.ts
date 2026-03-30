@@ -230,6 +230,17 @@ export const ingestReviewColumnsSchema = z.object({
   extensions: z.record(z.string(), z.string().min(1)).optional(),
 });
 
+export const ingestRankConflictResolutionSchema = z.object({
+  strategy: z.enum([
+    "letter_primary_temperature_secondary",
+    "temperature_primary",
+    "custom_extension_only",
+  ]),
+  rank_column: z.string().min(1).optional(),
+  engagement_temperature_column: z.string().min(1).optional(),
+  extension_key: z.string().min(1).optional(),
+});
+
 export const ingestReviewMappingSchema = z.union([
   ingestReviewPresetSchema,
   ingestReviewColumnsSchema,
@@ -237,6 +248,13 @@ export const ingestReviewMappingSchema = z.union([
 
 export const ingestReviewBodySchema = z.object({
   mapping: ingestReviewMappingSchema,
+  reason_code: ingestReviewReasonCodeSchema.optional(),
+  conflict_resolution: z
+    .object({
+      rank: ingestRankConflictResolutionSchema.optional(),
+    })
+    .optional(),
+  reviewer_notes: z.string().max(2000).optional(),
 });
 
 export type IngestReviewBody = z.infer<typeof ingestReviewBodySchema>;

@@ -203,6 +203,12 @@ export async function processIngestJob(
     analyzerResult = analyzeIngestSchema(records, headers);
     await replaceIngestMetadataFromAnalysis(client, jobId, analyzerResult);
     if (analyzerResult.reviewRequired) {
+      const proposedPatch = {
+        mapping: {
+          columns: analyzerResult.tatra,
+          extensions: analyzerResult.extensions,
+        },
+      };
       const ok = await markJobAwaitingReview(client, jobId, {
         headers,
         row_count: records.length,
@@ -210,10 +216,10 @@ export async function processIngestJob(
         review_reasons: analyzerResult.reviewReasons,
         missing_required: analyzerResult.missingRequired,
         conflicts: analyzerResult.conflicts,
-        proposed_mapping: {
-          columns: analyzerResult.tatra,
-          extensions: analyzerResult.extensions,
-        },
+        proposed_mapping: proposedPatch.mapping,
+      }, {
+        blockingReasons: analyzerResult.reviewReasons,
+        proposedPatch,
       });
       if (!ok) {
         return { ok: false, error: "awaiting_review transition failed" };
@@ -229,12 +235,22 @@ export async function processIngestJob(
   }
 
   if (profile === "unknown" && !approved && (!mapped || mapped.length === 0)) {
+    const proposedPatch = {
+      mapping: {
+        columns: {
+          account_name: "",
+        },
+      },
+    };
     const ok = await markJobAwaitingReview(client, jobId, {
       headers,
       row_count: records.length,
       sample_rows: records.slice(0, 3),
       review_hint:
         'PATCH with body { "mapping": { "preset": "company_a" } } or { "mapping": { "columns": { "account_name": "<CSV header>", ... }, "extensions": { "ext_key": "<header>" } } }',
+    }, {
+      blockingReasons: ["UNSUPPORTED_FILE_SHAPE"],
+      proposedPatch,
     });
     if (!ok) {
       return { ok: false, error: "awaiting_review transition failed" };

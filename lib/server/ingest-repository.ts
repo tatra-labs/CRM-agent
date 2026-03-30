@@ -290,6 +290,10 @@ export async function markJobAwaitingReview(
   client: PoolClient,
   jobId: string,
   tableMetadata: Record<string, unknown>,
+  options?: {
+    blockingReasons?: string[];
+    proposedPatch?: Record<string, unknown>;
+  },
 ): Promise<boolean> {
   const r = await client.query(
     `
@@ -307,17 +311,25 @@ export async function markJobAwaitingReview(
   );
   if (r.rows.length === 0) return false;
 
-  const blocking = ["UNSUPPORTED_FILE_SHAPE"];
+  const blocking =
+    options?.blockingReasons && options.blockingReasons.length > 0
+      ? options.blockingReasons
+      : ["UNSUPPORTED_FILE_SHAPE"];
   await client.query(
     `
-    INSERT INTO ingest_review_tasks (job_id, status, blocking_reasons)
-    VALUES ($1, 'open', $2::jsonb)
+    INSERT INTO ingest_review_tasks (job_id, status, blocking_reasons, proposed_patch)
+    VALUES ($1, 'open', $2::jsonb, $3::jsonb)
     ON CONFLICT (job_id) DO UPDATE SET
       status = 'open',
       blocking_reasons = EXCLUDED.blocking_reasons,
+      proposed_patch = EXCLUDED.proposed_patch,
       resolved_at = NULL
     `,
-    [jobId, JSON.stringify(blocking)],
+    [
+      jobId,
+      JSON.stringify(blocking),
+      JSON.stringify(options?.proposedPatch ?? {}),
+    ],
   );
   return true;
 }
@@ -341,7 +353,20 @@ export async function applyReviewAndRequeue(
     `,
     [jobId, JSON.stringify(mapping)],
   );
-  return r.rows.length > 0;
+  if (r.rows.length === 0) return false;
+
+  await client.query(
+    `
+    UPDATE ingest_review_tasks
+    SET status = 'approved',
+        proposed_patch = $2::jsonb,
+        resolved_at = now()
+    WHERE job_id = $1
+    `,
+    [jobId, JSON.stringify(mapping)],
+  );
+
+  return true;
 }
 
 export function jobToStatusPayload(
