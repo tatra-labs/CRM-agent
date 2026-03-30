@@ -1,26 +1,21 @@
 /**
  * Clears app data by truncating all `public` schema tables.
  *
- * Safety: requires `DB_CLEAR_CONFIRM=true` to run.
+ * Safety: requires `DB_CLEAR_CONFIRM=true` to run (in `.env` or your shell).
  *
  * Usage:
- *   DB_CLEAR_CONFIRM=true npm run db:clear
+ *   npm run db:clear
+ *   # or: DB_CLEAR_CONFIRM=true npm run db:clear
  */
 import dotenv from "dotenv";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import pg from "pg";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// IMPORTANT: destructive script guard.
-// We capture confirmation *before* loading `.env` so that `DB_CLEAR_CONFIRM`
-// in `.env` cannot accidentally enable the wipe.
-const confirmFromShell = process.env.DB_CLEAR_CONFIRM;
-
-// Load local `.env` so `DATABASE_URL` exists when running via npm scripts.
+// Load `.env` first so `DATABASE_URL` and `DB_CLEAR_CONFIRM` apply.
+// `override: true` lets `.env` win over stale shell values for this command.
 dotenv.config({
   path: path.join(process.cwd(), ".env"),
+  override: true,
 });
 
 const url = process.env.DATABASE_URL;
@@ -29,10 +24,10 @@ if (!url) {
   process.exit(1);
 }
 
-if (confirmFromShell !== "true") {
+if (process.env.DB_CLEAR_CONFIRM !== "true") {
   console.error(
-    "Refusing to clear database without confirmation from the running shell. " +
-      'Set `DB_CLEAR_CONFIRM=true` in your shell for this command.',
+    "Refusing to clear database without confirmation. " +
+      "Set `DB_CLEAR_CONFIRM=true` in `.env` or in your shell for this command.",
   );
   process.exit(1);
 }
