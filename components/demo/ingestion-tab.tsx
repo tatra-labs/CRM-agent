@@ -371,7 +371,7 @@ export function IngestionTab() {
               className="ingestion-tab__input"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              placeholder="Logical company (creates / resolves companies row)"
+              placeholder="e.g. Company A or company_a (matches seeded company-a)"
               required
               autoComplete="off"
             />

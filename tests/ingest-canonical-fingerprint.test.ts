@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { fingerprintCanonicalTatraIngest } from "../lib/server/ingest-canonical-fingerprint";
+import {
+  fingerprintCanonicalTatraIngest,
+  fingerprintFromPersistedAccounts,
+} from "../lib/server/ingest-canonical-fingerprint";
 import {
   mapCompanyARow,
   mapPresetProfileToRows,
@@ -41,6 +44,34 @@ test("canonical fingerprint differs by company id", () => {
     fingerprintCanonicalTatraIngest("10000000-0000-4000-8000-000000000001", rows),
     fingerprintCanonicalTatraIngest("10000000-0000-4000-8000-000000000002", rows),
   );
+});
+
+test("persisted account rows produce same fingerprint as preset mapping", () => {
+  const companyId = "10000000-0000-4000-8000-000000000001";
+  const records = parseCsvContent(
+    "Account Name,Account Rank,Rating,Account Owner,Last Activity,State,Segment,Category,Region\nAcme,1,Hot,Bob,1/1/2025,CA,s,c,r\n",
+  );
+  const fromMap = fingerprintCanonicalTatraIngest(
+    companyId,
+    mapPresetProfileToRows("company_a", records),
+  );
+  const persisted = fingerprintFromPersistedAccounts(companyId, [
+    {
+      account_name: "Acme",
+      display_account_name: "Acme",
+      match_key: "acme",
+      owner: "Bob",
+      rank: "1",
+      engagement_temperature: "Hot",
+      last_activity: "2025-01-01",
+      state: "CA",
+      segment: "s",
+      category: "c",
+      territory: "r",
+      extensions: {},
+    },
+  ]);
+  assert.equal(fromMap, persisted);
 });
 
 test("different CSV text can yield same canonical fingerprint (Company A)", () => {

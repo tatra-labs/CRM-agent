@@ -79,6 +79,9 @@ async function maybeBaselineExistingSchema(client, files) {
   const hasIngestCanonicalFp =
     hasIngestJobs &&
     (await columnExists(client, "ingest_jobs", "canonical_fingerprint"));
+  const hasAccountsTatraFp =
+    (await tableExists(client, "accounts")) &&
+    (await columnExists(client, "accounts", "tatra_row_fingerprint"));
 
   const toMark = [];
   if (hasCompanies) toMark.push("001_init.sql");
@@ -87,6 +90,7 @@ async function maybeBaselineExistingSchema(client, files) {
   if (hasRetryColumns) toMark.push("004_ingest_worker_reliability.sql");
   if (hasIngestContentSha) toMark.push("005_ingest_content_dedup.sql");
   if (hasIngestCanonicalFp) toMark.push("006_ingest_canonical_dedup.sql");
+  if (hasAccountsTatraFp) toMark.push("007_accounts_tatra_row_fingerprint.sql");
 
   if (toMark.length === 0) return;
 

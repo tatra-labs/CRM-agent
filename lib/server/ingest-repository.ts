@@ -121,37 +121,6 @@ export async function insertIngestJob(
   return { id: r.rows[0]!.id };
 }
 
-/**
- * Same company already ingested this file (byte hash) or the same multiset of Tatra rows
- * (canonical fingerprint, Company A/B preset). Any status except `failed`. Caller skips storage + worker.
- */
-export async function findDuplicateIngestJob(
-  client: PoolClient,
-  companyId: string,
-  contentSha256: string,
-  canonicalFingerprint: string | null,
-): Promise<{ id: string; status: string } | null> {
-  const r = await client.query<{ id: string; status: string }>(
-    `
-    SELECT id, status FROM ingest_jobs
-    WHERE company_id = $1
-      AND status <> 'failed'
-      AND (
-        content_sha256 = $2
-        OR (
-          $3::text IS NOT NULL
-          AND canonical_fingerprint IS NOT NULL
-          AND canonical_fingerprint = $3
-        )
-      )
-    ORDER BY created_at ASC
-    LIMIT 1
-    `,
-    [companyId, contentSha256, canonicalFingerprint],
-  );
-  return r.rows[0] ?? null;
-}
-
 export async function getIngestJob(
   client: PoolClient,
   jobId: string,

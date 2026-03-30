@@ -62,7 +62,12 @@ import {
   upsertCrmAccountBatch,
 } from "@/lib/server/neo4j-crm";
 import { getOptionalNeo4jDriver } from "@/lib/server/neo4j";
-import { fingerprintCanonicalTatraIngest } from "@/lib/server/ingest-canonical-fingerprint";
+import {
+  accountPgRowToPersisted,
+  fingerprintCanonicalTatraIngest,
+  fingerprintCanonicalTatraSingleRow,
+  fingerprintFromPersistedAccounts,
+} from "@/lib/server/ingest-canonical-fingerprint";
 
 function assignDuplicateGroups(
   rows: MappedAccountRow[],
@@ -546,6 +551,9 @@ export async function processIngestJob(
     });
   }
 
+  let crmRows: CrmAccountProjection[] = [];
+  let rowsSkippedDuplicate = 0;
+
   await client.query("BEGIN");
   try {
     await setJobStage(client, jobId, "load_relational");
@@ -564,11 +572,45 @@ export async function processIngestJob(
 
     await client.query(`DELETE FROM accounts WHERE ingest_job_id = $1`, [jobId]);
 
-    const crmRows: CrmAccountProjection[] = [];
+    const priorRows = await client.query(
+      `
+      SELECT account_name, display_account_name, match_key, owner, rank,
+             engagement_temperature, last_activity, state, segment, category,
+             territory, extensions, tatra_row_fingerprint
+      FROM accounts
+      WHERE company_id = $1
+      `,
+      [companyId],
+    );
+    const existingRowFp = new Set<string>();
+    for (const raw of priorRows.rows) {
+      const r = raw as Record<string, unknown>;
+      const stored = r.tatra_row_fingerprint;
+      const fp =
+        stored != null && String(stored).trim() !== ""
+          ? String(stored)
+          : fingerprintFromPersistedAccounts(companyId, [
+              accountPgRowToPersisted(r),
+            ]);
+      existingRowFp.add(fp);
+    }
+
+    crmRows = [];
+    rowsSkippedDuplicate = 0;
 
     for (let ri = 0; ri < mapped.length; ri++) {
       const row = mapped[ri]!;
       const dup = dupMeta[ri]!;
+      const rowFp = fingerprintCanonicalTatraSingleRow(companyId, row);
+      if (existingRowFp.has(rowFp)) {
+        rowsSkippedDuplicate += 1;
+        if ((ri + 1) % 100 === 0 || ri === mapped.length - 1) {
+          await updateJobRowProgress(client, jobId, ri + 1, mapped.length);
+        }
+        continue;
+      }
+      existingRowFp.add(rowFp);
+
       const ins = await client.query<{ id: string }>(
         `
         INSERT INTO accounts (
@@ -576,9 +618,9 @@ export async function processIngestJob(
           account_name, display_account_name, match_key,
           owner, rank, engagement_temperature, last_activity,
           state, segment, category, territory,
-          extensions, row_flags, duplicate_group_id
+          extensions, row_flags, duplicate_group_id, tatra_row_fingerprint
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15::jsonb, $16::jsonb, $17)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18)
         RETURNING id
         `,
         [
@@ -599,6 +641,7 @@ export async function processIngestJob(
           JSON.stringify(row.extensions),
           dup.row_flags ? JSON.stringify(dup.row_flags) : null,
           dup.duplicate_group_id,
+          rowFp,
         ],
       );
 
@@ -627,6 +670,13 @@ export async function processIngestJob(
       if ((ri + 1) % 100 === 0 || ri === mapped.length - 1) {
         await updateJobRowProgress(client, jobId, ri + 1, mapped.length);
       }
+    }
+
+    if (rowsSkippedDuplicate > 0) {
+      warnings.push({
+        message: `${rowsSkippedDuplicate} CSV row(s) skipped — same Tatra row already exists for this company (row fingerprint).`,
+        duplicate_rows_skipped: rowsSkippedDuplicate,
+      });
     }
 
     await client.query("COMMIT");
@@ -687,6 +737,8 @@ export async function processIngestJob(
     total_ms: timer.totalMs(),
     source_rows: records.length,
     mapped_rows: mapped.length,
+    rows_inserted: crmRows.length,
+    rows_skipped_duplicate: rowsSkippedDuplicate || undefined,
     rows_in_duplicate_groups: dupCount,
     warnings_by_category: warnCats,
     ...(analyzerResult
@@ -705,10 +757,11 @@ export async function processIngestJob(
     [jobId, canonFp],
   );
 
-  await markJobComplete(client, jobId, mapped.length, warnings);
+  await markJobComplete(client, jobId, crmRows.length, warnings);
   ingestLogEvent("info", "ingest_job_complete", {
     job_id: jobId,
-    rows_loaded: mapped.length,
+    rows_loaded: crmRows.length,
+    rows_skipped_duplicate: rowsSkippedDuplicate,
     total_ms: timer.totalMs(),
     warnings_by_category: warnCats,
   });
