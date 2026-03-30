@@ -17,6 +17,7 @@ import {
   postIngestMultipart,
 } from "@/lib/api/ingest";
 import { rememberIngestJobId, readFallbackIngestJobIds } from "@/lib/demo/ingest-fallback";
+import { ingestReviewBodySchema, type IngestReviewBody } from "@/lib/types/api";
 import { ApiRequestError } from "@/lib/api/client";
 import type { IngestJobStatus, IngestJobSummary } from "@/lib/types/api";
 
@@ -252,9 +253,14 @@ export function IngestionTab() {
   const onSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJobId || !jobStatus) return;
-    let body: Record<string, unknown>;
+    let body: IngestReviewBody;
     try {
-      body = JSON.parse(reviewJson) as Record<string, unknown>;
+      const parsed = ingestReviewBodySchema.safeParse(JSON.parse(reviewJson));
+      if (!parsed.success) {
+        showToast("Review JSON must match the mapping contract.", "error");
+        return;
+      }
+      body = parsed.data;
     } catch {
       showToast("Review body must be valid JSON.", "error");
       return;

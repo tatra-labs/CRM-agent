@@ -162,9 +162,17 @@ export const ingestJobStatusSchema = z
       "complete",
       "failed",
     ]),
-    stage: z.enum(["analyze", "map", "load"]).nullable().optional(),
+    stage: z
+      .enum(["analyze", "map", "load", "load_relational", "project_graph"])
+      .nullable()
+      .optional(),
     rows_total: z.number().optional(),
     rows_processed: z.number().optional(),
+    stage_progress: z.number().min(0).max(1).optional(),
+    overall_progress: z.number().min(0).max(1).optional(),
+    stage_started_at: z.string().optional(),
+    stage_updated_at: z.string().optional(),
+    eta_seconds: z.number().int().nonnegative().optional(),
     errors: z.array(z.unknown()).optional(),
     warnings: z.array(z.unknown()).optional(),
     table_metadata: z.record(z.string(), z.unknown()).optional(),
@@ -192,8 +200,44 @@ export const ingestListResponseSchema = z.object({
 
 export type IngestListResponse = z.infer<typeof ingestListResponseSchema>;
 
-/** HITL body — backend-specific; keep loose until contract is fixed. */
-export const ingestReviewBodySchema = z.record(z.string(), z.unknown());
+export const ingestReviewReasonCodeSchema = z.enum([
+  "LOW_CONFIDENCE_MAPPING",
+  "AMBIGUOUS_TARGET_COLLISION",
+  "MISSING_REQUIRED_FIELD",
+  "UNSUPPORTED_FILE_SHAPE",
+]);
+
+export type IngestReviewReasonCode = z.infer<typeof ingestReviewReasonCodeSchema>;
+
+export const ingestReviewPresetSchema = z.object({
+  preset: z.enum(["company_a", "company_b"]),
+});
+
+export const ingestReviewColumnsSchema = z.object({
+  columns: z
+    .object({
+      account_name: z.string().min(1),
+      owner: z.string().min(1).optional(),
+      rank: z.string().min(1).optional(),
+      engagement_temperature: z.string().min(1).optional(),
+      last_activity: z.string().min(1).optional(),
+      state: z.string().min(1).optional(),
+      segment: z.string().min(1).optional(),
+      category: z.string().min(1).optional(),
+      territory: z.string().min(1).optional(),
+    })
+    .strict(),
+  extensions: z.record(z.string(), z.string().min(1)).optional(),
+});
+
+export const ingestReviewMappingSchema = z.union([
+  ingestReviewPresetSchema,
+  ingestReviewColumnsSchema,
+]);
+
+export const ingestReviewBodySchema = z.object({
+  mapping: ingestReviewMappingSchema,
+});
 
 export type IngestReviewBody = z.infer<typeof ingestReviewBodySchema>;
 

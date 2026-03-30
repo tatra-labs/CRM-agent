@@ -21,6 +21,73 @@ export type IngestJobRecord = {
   updated_at: Date;
 };
 
+const STAGE_START: Record<string, number> = {
+  analyze: 0.05,
+  map: 0.2,
+  load: 0.35,
+  load_relational: 0.35,
+  project_graph: 0.8,
+};
+
+const STAGE_END: Record<string, number> = {
+  analyze: 0.2,
+  map: 0.35,
+  load: 0.8,
+  load_relational: 0.8,
+  project_graph: 1,
+};
+
+function clampProgress(value: number): number {
+  if (Number.isNaN(value)) return 0;
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return Number(value.toFixed(4));
+}
+
+function computeStageProgress(job: IngestJobRecord): number | undefined {
+  if (job.status === "queued") return 0;
+  if (job.status === "complete") return 1;
+  if (job.status === "failed") return undefined;
+  if (job.status === "awaiting_review") return 1;
+
+  const stage = job.stage ?? "";
+  if (stage === "load" || stage === "load_relational") {
+    const total = job.rows_total ?? 0;
+    const processed = job.rows_processed ?? 0;
+    if (total > 0) {
+      return clampProgress(processed / total);
+    }
+  }
+  return 0;
+}
+
+function computeOverallProgress(job: IngestJobRecord): number {
+  if (job.status === "queued") return 0;
+  if (job.status === "complete") return 1;
+
+  const stage = job.stage ?? "";
+  const start = STAGE_START[stage];
+  const end = STAGE_END[stage];
+  const stageProgress = computeStageProgress(job) ?? 0;
+
+  if (typeof start === "number" && typeof end === "number") {
+    const span = Math.max(0, end - start);
+    return clampProgress(start + span * stageProgress);
+  }
+
+  if (job.status === "awaiting_review") {
+    // Mapping is complete; waiting on human decision.
+    return 0.35;
+  }
+  if (job.status === "failed") {
+    // Preserve latest meaningful progress approximation.
+    return clampProgress(job.rows_total && job.rows_total > 0
+      ? (job.rows_processed ?? 0) / job.rows_total
+      : 0);
+  }
+  return 0;
+}
+
 export async function insertIngestJob(
   client: PoolClient,
   params: {
@@ -203,7 +270,7 @@ export async function markJobAwaitingReview(
   );
   if (r.rows.length === 0) return false;
 
-  const blocking = ["unknown_csv_profile_or_mapping"];
+  const blocking = ["UNSUPPORTED_FILE_SHAPE"];
   await client.query(
     `
     INSERT INTO ingest_review_tasks (job_id, status, blocking_reasons)
@@ -243,12 +310,21 @@ export async function applyReviewAndRequeue(
 export function jobToStatusPayload(
   job: IngestJobRecord,
 ): IngestJobStatus {
+  const stageProgress = computeStageProgress(job);
+  const overallProgress = computeOverallProgress(job);
+  const updatedAtIso =
+    job.updated_at instanceof Date ? job.updated_at.toISOString() : String(job.updated_at);
+
   return {
     job_id: job.id,
     status: job.status as IngestJobStatus["status"],
     stage: (job.stage as IngestJobStatus["stage"]) ?? null,
     rows_total: job.rows_total ?? undefined,
     rows_processed: job.rows_processed ?? undefined,
+    stage_progress: stageProgress,
+    overall_progress: overallProgress,
+    stage_started_at: updatedAtIso,
+    stage_updated_at: updatedAtIso,
     errors: Array.isArray(job.errors) ? job.errors : [],
     warnings: Array.isArray(job.warnings) ? job.warnings : [],
     table_metadata:
