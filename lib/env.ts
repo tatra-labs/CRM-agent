@@ -104,3 +104,113 @@ export function isLangfuseConfigured(): boolean {
 export function getCronSecret(): string | undefined {
   return optional("CRON_SECRET");
 }
+
+/** Ingest storage backend config (Phase 2 durable storage). */
+export function getIngestStorageConfig() {
+  const backend = (optional("INGEST_STORAGE_BACKEND") ?? "local").toLowerCase();
+  const deleteOnCompleteRaw = (optional("INGEST_DELETE_FILE_ON_COMPLETE") ?? "")
+    .toLowerCase()
+    .trim();
+  return {
+    backend: backend === "supabase" ? ("supabase" as const) : ("local" as const),
+    bucket: optional("INGEST_STORAGE_BUCKET") ?? "ingest",
+    prefix: optional("INGEST_STORAGE_PREFIX") ?? "tatra",
+    deleteOnComplete:
+      deleteOnCompleteRaw === "1" ||
+      deleteOnCompleteRaw === "true" ||
+      deleteOnCompleteRaw === "yes",
+  };
+}
+
+/** Retention window for persisted ingest files (Phase 2 lifecycle cleanup). */
+export function getIngestFileRetentionHours(): number {
+  const raw = optional("INGEST_FILE_RETENTION_HOURS");
+  if (!raw) return 24 * 7;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return 24 * 7;
+  return Math.floor(parsed);
+}
+
+/** Confidence threshold for auto-accepting analyzer mappings (Phase 3). */
+export function getIngestMappingConfidenceThreshold(): number {
+  const raw = optional("INGEST_MAPPING_CONFIDENCE_THRESHOLD");
+  if (!raw) return 0.75;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 0.75;
+  if (parsed < 0.1) return 0.1;
+  if (parsed > 0.99) return 0.99;
+  return parsed;
+}
+
+export function getIngestWorkerMaxAttempts(): number {
+  const raw = optional("INGEST_WORKER_MAX_ATTEMPTS");
+  if (!raw) return 3;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return 3;
+  return Math.min(10, Math.floor(parsed));
+}
+
+export function getIngestWorkerBaseBackoffSeconds(): number {
+  const raw = optional("INGEST_WORKER_RETRY_BASE_SECONDS");
+  if (!raw) return 30;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return 30;
+  return Math.min(3600, Math.floor(parsed));
+}
+
+/** When true, status API may include extended telemetry fields from `table_metadata`. */
+export function getIngestTelemetryVerbose(): boolean {
+  const raw = optional("INGEST_TELEMETRY_VERBOSE");
+  if (!raw) return false;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/** Redact CSV cell values in structured ingest logs (not persisted metadata). */
+export function getIngestLogRedactRowSamples(): boolean {
+  const raw = optional("INGEST_LOG_REDACT_ROW_SAMPLES");
+  if (!raw) return true;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/** Phase 8: when false, unknown-schema jobs skip heuristic analysis and require HITL mapping. */
+export function isIngestAnalyzerEnabled(): boolean {
+  const raw = optional("INGEST_ANALYZER_ENABLED");
+  if (raw === undefined) return true;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/** Phase 8: `sync` (default) or `stream` — stream uses same in-memory parse until storage streams exist. */
+export type IngestCsvParserMode = "sync" | "stream";
+
+export function getIngestCsvParserMode(): IngestCsvParserMode {
+  const raw = (optional("INGEST_CSV_PARSER_MODE") ?? "sync").toLowerCase().trim();
+  if (raw === "stream") return "stream";
+  return "sync";
+}
+
+/** Phase 8: force every analyzer run to require human review (even high-confidence mappings). */
+export function isIngestStrictReviewEnabled(): boolean {
+  const raw = optional("INGEST_STRICT_REVIEW");
+  if (!raw) return false;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/**
+ * After `POST /api/ingest`, run the ingest worker on the same request so jobs do not
+ * sit in `queued` until cron (local dev has no Vercel cron).
+ * - Default: **true** when `NODE_ENV !== "production"`, else **false** (use cron or manual trigger).
+ * - Override: `INGEST_AUTO_PROCESS_AFTER_UPLOAD=true|false`.
+ */
+export function shouldAutoProcessIngestAfterUpload(): boolean {
+  const raw = optional("INGEST_AUTO_PROCESS_AFTER_UPLOAD");
+  if (raw !== undefined) {
+    const v = raw.toLowerCase().trim();
+    if (v === "0" || v === "false" || v === "no") return false;
+    if (v === "1" || v === "true" || v === "yes") return true;
+  }
+  return process.env.NODE_ENV !== "production";
+}

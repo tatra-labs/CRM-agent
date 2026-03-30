@@ -1,6 +1,9 @@
 import type { PoolClient } from "pg";
 
 import type {
+  IngestAnalyzerResult,
+} from "@/lib/server/ingest-analyzer";
+import type {
   CsvProfile,
   TatraColumnField,
 } from "@/lib/server/ingest-csv";
@@ -180,6 +183,76 @@ export async function replaceIngestMetadataFromColumnMap(
         profile: "custom",
         tatra_fields_documented: TATRA_FIELDS_META.length,
         mapping_rows: mappingRows,
+      }),
+    ],
+  );
+}
+
+/** Persist analyzer-generated mapping rows + field metadata (`doc/design.md` §10.3–10.4). */
+export async function replaceIngestMetadataFromAnalysis(
+  client: PoolClient,
+  jobId: string,
+  analysis: IngestAnalyzerResult,
+): Promise<void> {
+  await client.query(`DELETE FROM ingest_field_mappings WHERE job_id = $1`, [jobId]);
+  await client.query(`DELETE FROM ingest_field_metadata WHERE job_id = $1`, [jobId]);
+
+  for (const row of analysis.mappingRows) {
+    await client.query(
+      `
+      INSERT INTO ingest_field_mappings (
+        job_id, source_column, target_kind, tatra_field, extension_key,
+        score_llm, score_fuzzy, score_combined, score_details, llm_rationale, requires_review
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
+      `,
+      [
+        jobId,
+        row.source_column,
+        row.target_kind,
+        row.tatra_field,
+        row.extension_key,
+        row.score_llm,
+        row.score_fuzzy,
+        row.score_combined,
+        JSON.stringify(row.score_details ?? {}),
+        row.llm_rationale,
+        row.requires_review,
+      ],
+    );
+  }
+
+  for (const field of analysis.fieldMetadata) {
+    await client.query(
+      `
+      INSERT INTO ingest_field_metadata (job_id, tatra_field, metadata, observed_values_sample)
+      VALUES ($1, $2, $3::jsonb, $4::jsonb)
+      `,
+      [
+        jobId,
+        field.tatra_field,
+        JSON.stringify(field.metadata ?? {}),
+        JSON.stringify(field.observed_values_sample ?? []),
+      ],
+    );
+  }
+
+  await client.query(
+    `
+    UPDATE ingest_jobs
+    SET field_status = $2::jsonb,
+        updated_at = now()
+    WHERE id = $1
+    `,
+    [
+      jobId,
+      JSON.stringify({
+        profile: "analyzer",
+        mapping_rows: analysis.mappingRows.length,
+        review_required: analysis.reviewRequired,
+        review_reasons: analysis.reviewReasons,
+        missing_required: analysis.missingRequired,
+        conflicts: analysis.conflicts,
       }),
     ],
   );

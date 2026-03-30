@@ -9,11 +9,17 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/db-migrate.mjs",
+    "db:ensure-ingest-reliability": "node scripts/ensure-ingest-worker-reliability.mjs",
     "db:clear": "node scripts/db-clear.mjs",
-    "ci": "npm run lint && npm run typecheck && npm run build",
+    "db:dedup": "node scripts/db-dedup.mjs",
+    "db:init": "node scripts/db-init.mjs",
+    "ci": "npm run lint && npm run typecheck && npm run test:ingest && npm run build",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:install": "playwright install chromium"
+    "test:e2e:install": "playwright install chromium",
+    "test:analyzer": "tsx --test tests/ingest-analyzer.test.ts",
+    "test:telemetry": "tsx --test tests/ingest-telemetry.test.ts",
+    "test:ingest": "tsx --test tests/ingest-analyzer.test.ts tests/ingest-telemetry.test.ts tests/ingest-csv.test.ts tests/ingest-content-fingerprint.test.ts tests/ingest-canonical-fingerprint.test.ts tests/ingest-review-schema.test.ts tests/ingest-status-progress.test.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.37.0",
@@ -34,6 +40,7 @@
     "@types/react-dom": "^19.0.0",
     "eslint": "^8.57.0",
     "eslint-config-next": "^15.1.0",
+    "tsx": "^4.21.0",
     "typescript": "^5.7.0"
   }
 }

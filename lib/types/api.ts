@@ -88,6 +88,8 @@ export type TraceEnvelope = z.infer<typeof traceEnvelopeSchema>;
 export const accountRowSchema = z
   .object({
     id: z.string(),
+    /** Owning company display name (from `companies.name` via join). */
+    company_name: z.string().optional(),
     account_name: z.string(),
     owner: z.string().nullable().optional(),
     rank: z.string().nullable().optional(),
@@ -144,8 +146,15 @@ export type AccountsQueryParams = z.infer<typeof accountsQueryParamsSchema>;
 
 export const ingestJobAcceptResponseSchema = z.object({
   job_id: z.string(),
+  /** Reflects job row after inline worker, or `queued` when processing is async. */
   status: z.string(),
   message: z.string().optional(),
+  /** `inline` = worker ran in this request; `async` = wait for cron / internal worker. */
+  delivery_mode: z.enum(["inline", "async"]).optional(),
+  /** Present when `delivery_mode` is `inline` — terminal or in-progress state after worker. */
+  final_status: z.string().optional(),
+  /** True when bytes + company matched an existing non-failed job — no new job or DB writes. */
+  deduplicated: z.boolean().optional(),
 });
 
 export type IngestJobAcceptResponse = z.infer<
@@ -162,13 +171,23 @@ export const ingestJobStatusSchema = z
       "complete",
       "failed",
     ]),
-    stage: z.enum(["analyze", "map", "load"]).nullable().optional(),
+    stage: z
+      .enum(["analyze", "map", "load", "load_relational", "project_graph"])
+      .nullable()
+      .optional(),
     rows_total: z.number().optional(),
     rows_processed: z.number().optional(),
+    stage_progress: z.number().min(0).max(1).optional(),
+    overall_progress: z.number().min(0).max(1).optional(),
+    stage_started_at: z.string().optional(),
+    stage_updated_at: z.string().optional(),
+    eta_seconds: z.number().int().nonnegative().optional(),
     errors: z.array(z.unknown()).optional(),
     warnings: z.array(z.unknown()).optional(),
     table_metadata: z.record(z.string(), z.unknown()).optional(),
     field_status: z.record(z.string(), z.unknown()).optional(),
+    /** Phase 6: duplicate of `table_metadata.telemetry` (sanitized) for quick inspection. */
+    observability: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough();
 
@@ -192,8 +211,62 @@ export const ingestListResponseSchema = z.object({
 
 export type IngestListResponse = z.infer<typeof ingestListResponseSchema>;
 
-/** HITL body — backend-specific; keep loose until contract is fixed. */
-export const ingestReviewBodySchema = z.record(z.string(), z.unknown());
+export const ingestReviewReasonCodeSchema = z.enum([
+  "LOW_CONFIDENCE_MAPPING",
+  "AMBIGUOUS_TARGET_COLLISION",
+  "MISSING_REQUIRED_FIELD",
+  "UNSUPPORTED_FILE_SHAPE",
+]);
+
+export type IngestReviewReasonCode = z.infer<typeof ingestReviewReasonCodeSchema>;
+
+export const ingestReviewPresetSchema = z.object({
+  preset: z.enum(["company_a", "company_b"]),
+});
+
+export const ingestReviewColumnsSchema = z.object({
+  columns: z
+    .object({
+      account_name: z.string().min(1),
+      owner: z.string().min(1).optional(),
+      rank: z.string().min(1).optional(),
+      engagement_temperature: z.string().min(1).optional(),
+      last_activity: z.string().min(1).optional(),
+      state: z.string().min(1).optional(),
+      segment: z.string().min(1).optional(),
+      category: z.string().min(1).optional(),
+      territory: z.string().min(1).optional(),
+    })
+    .strict(),
+  extensions: z.record(z.string(), z.string().min(1)).optional(),
+});
+
+export const ingestRankConflictResolutionSchema = z.object({
+  strategy: z.enum([
+    "letter_primary_temperature_secondary",
+    "temperature_primary",
+    "custom_extension_only",
+  ]),
+  rank_column: z.string().min(1).optional(),
+  engagement_temperature_column: z.string().min(1).optional(),
+  extension_key: z.string().min(1).optional(),
+});
+
+export const ingestReviewMappingSchema = z.union([
+  ingestReviewPresetSchema,
+  ingestReviewColumnsSchema,
+]);
+
+export const ingestReviewBodySchema = z.object({
+  mapping: ingestReviewMappingSchema,
+  reason_code: ingestReviewReasonCodeSchema.optional(),
+  conflict_resolution: z
+    .object({
+      rank: ingestRankConflictResolutionSchema.optional(),
+    })
+    .optional(),
+  reviewer_notes: z.string().max(2000).optional(),
+});
 
 export type IngestReviewBody = z.infer<typeof ingestReviewBodySchema>;
 
@@ -322,6 +395,14 @@ export const healthResponseSchema = z.object({
   neo4j_configured: z.boolean().optional(),
   redis_configured: z.boolean().optional(),
   langfuse_configured: z.boolean().optional(),
+  /** Present when `GET /api/health?include=ingest` — non-secret ingestion rollout flags. */
+  ingest: z
+    .object({
+      analyzer_enabled: z.boolean(),
+      csv_parser_mode: z.enum(["sync", "stream"]),
+      strict_review: z.boolean(),
+    })
+    .optional(),
 });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

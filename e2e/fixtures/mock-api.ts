@@ -17,6 +17,7 @@ export const mockAccountsBody = JSON.stringify({
   data: [
     {
       id: "acc-mock-001",
+      company_name: "QA Fixtures Co",
       account_name: "Mock Account One",
       owner: "owner@example.com",
       rank: "1",

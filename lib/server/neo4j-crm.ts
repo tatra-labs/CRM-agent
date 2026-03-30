@@ -118,6 +118,65 @@ export async function deleteAccountsForIngestJob(
   }
 }
 
+/**
+ * Build CRM upsert payload from a Postgres `accounts` row (as returned by `pg`).
+ * Used when relational dedupe skips INSERT but the graph still needs repair / sync.
+ */
+export function crmProjectionFromAccountDbRow(
+  db: Record<string, unknown>,
+  params: {
+    companyId: string;
+    companyDisplayName: string;
+    /** CSV line number for this ingest pass (observability). */
+    sourceRowNumber: number;
+    /** When `db.ingest_job_id` is null, use this (e.g. current job id). */
+    fallbackIngestJobId: string;
+  },
+): CrmAccountProjection {
+  const last = db.last_activity;
+  let lastStr: string | null = null;
+  if (last instanceof Date) {
+    lastStr = last.toISOString().slice(0, 10);
+  } else if (typeof last === "string") {
+    lastStr = last.slice(0, 10);
+  } else if (last != null) {
+    lastStr = String(last).slice(0, 10);
+  }
+  const ext = db.extensions;
+  const extensionsJson =
+    ext && typeof ext === "object" ? JSON.stringify(ext) : "{}";
+  const dup = db.duplicate_group_id;
+  const ij = db.ingest_job_id;
+
+  return {
+    company_id: params.companyId,
+    company_display_name: params.companyDisplayName,
+    account_row_id: String(db.id),
+    ingest_job_id:
+      ij != null && String(ij).trim() !== ""
+        ? String(ij)
+        : params.fallbackIngestJobId,
+    source_row_number: params.sourceRowNumber,
+    account_name: String(db.account_name ?? ""),
+    display_account_name:
+      db.display_account_name == null ? null : String(db.display_account_name),
+    match_key: String(db.match_key ?? ""),
+    owner: db.owner == null ? null : String(db.owner),
+    rank: db.rank == null ? null : String(db.rank),
+    engagement_temperature:
+      db.engagement_temperature == null
+        ? null
+        : String(db.engagement_temperature),
+    last_activity: lastStr,
+    state: db.state == null ? null : String(db.state),
+    segment: db.segment == null ? null : String(db.segment),
+    category: db.category == null ? null : String(db.category),
+    territory: db.territory == null ? null : String(db.territory),
+    extensions_json: extensionsJson,
+    duplicate_group_id: dup == null ? null : String(dup),
+  };
+}
+
 function rowToParams(r: CrmAccountProjection) {
   return {
     company_id: r.company_id,

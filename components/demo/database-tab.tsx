@@ -175,7 +175,7 @@ export function DatabaseTab() {
         {loading ? (
           <div className="database-tab__skeleton" aria-hidden>
             {Array.from({ length: 6 }, (_, i) => (
-              <SkeletonTableRow key={i} cells={15} />
+              <SkeletonTableRow key={i} cells={16} />
             ))}
           </div>
         ) : !data.length ? (
@@ -188,6 +188,7 @@ export function DatabaseTab() {
             <thead>
               <tr>
                 <th scope="col">id</th>
+                <th scope="col">company</th>
                 <th scope="col">account_name</th>
                 <th scope="col">owner</th>
                 <th scope="col">rank</th>
@@ -209,6 +210,9 @@ export function DatabaseTab() {
                 <tr key={row.id} className="database-tab__row">
                   <td>
                     <code className="demo-shell__code">{shortId(row.id)}</code>
+                  </td>
+                  <td title={row.company_name ?? undefined}>
+                    {row.company_name ?? "—"}
                   </td>
                   <td>{row.account_name}</td>
                   <td>{row.owner ?? "—"}</td>
@@ -295,6 +299,10 @@ export function DatabaseTab() {
                 <dd>
                   <code className="demo-shell__code">{drawerRow.id}</code>
                 </dd>
+              </div>
+              <div>
+                <dt>company</dt>
+                <dd>{drawerRow.company_name ?? "—"}</dd>
               </div>
               <div>
                 <dt>account_name</dt>

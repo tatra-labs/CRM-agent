@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import type { PoolClient } from "pg";
 
-function slugify(name: string): string {
+/** Stable slug from display name — matches `INSERT` paths (`company_a` → `company-a`). */
+export function slugifyCompanyName(name: string): string {
   const s = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -24,20 +25,22 @@ export async function resolveOrCreateCompany(
     throw new Error("company_name is required");
   }
 
+  const slugCandidate = slugifyCompanyName(trimmed);
   const found = await client.query<{ id: string; slug: string; name: string }>(
     `
     SELECT id, slug, name FROM companies
     WHERE lower(trim(name)) = lower(trim($1))
+       OR lower(slug) = lower($2)
     LIMIT 1
     `,
-    [trimmed],
+    [trimmed, slugCandidate],
   );
 
   if (found.rows[0]) {
     return found.rows[0];
   }
 
-  const base = slugify(trimmed);
+  const base = slugifyCompanyName(trimmed);
   for (let attempt = 0; attempt < 8; attempt++) {
     const slug = attempt === 0 ? base : `${base}-${attempt}`;
     try {

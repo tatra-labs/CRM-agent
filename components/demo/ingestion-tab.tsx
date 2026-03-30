@@ -17,6 +17,7 @@ import {
   postIngestMultipart,
 } from "@/lib/api/ingest";
 import { rememberIngestJobId, readFallbackIngestJobIds } from "@/lib/demo/ingest-fallback";
+import { ingestReviewBodySchema, type IngestReviewBody } from "@/lib/types/api";
 import { ApiRequestError } from "@/lib/api/client";
 import type { IngestJobStatus, IngestJobSummary } from "@/lib/types/api";
 
@@ -118,9 +119,18 @@ function toastIngestApiError(err: unknown, showToast: ReturnType<typeof useToast
   showToast(msg, "error");
 }
 
+function asRecord(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+}
+
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
 export function IngestionTab() {
   const { showToast } = useToast();
   const ingestPrevStatusRef = useRef<string | null>(null);
+  const reviewPrefillJobRef = useRef<string | null>(null);
   const [jobs, setJobs] = useState<IngestJobSummary[]>([]);
   const [listFromFallback, setListFromFallback] = useState(false);
   const [listLoading, setListLoading] = useState(true);
@@ -237,7 +247,21 @@ export function IngestionTab() {
     try {
       const res = await postIngestMultipart(file, companyName.trim());
       rememberIngestJobId(res.job_id);
-      showToast(`Job ${res.job_id.slice(0, 8)}… queued`, "info");
+      const modeHint =
+        res.delivery_mode === "inline"
+          ? res.final_status ?? res.status
+          : "queued (async)";
+      showToast(
+        res.message ??
+          `Job ${res.job_id.slice(0, 8)}… ${modeHint}`,
+        res.deduplicated
+          ? "info"
+          : res.final_status === "complete"
+            ? "success"
+            : res.final_status === "failed"
+              ? "error"
+              : "info",
+      );
       setFile(null);
       setCompanyName("");
       setSelectedJobId(res.job_id);
@@ -252,9 +276,14 @@ export function IngestionTab() {
   const onSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJobId || !jobStatus) return;
-    let body: Record<string, unknown>;
+    let body: IngestReviewBody;
     try {
-      body = JSON.parse(reviewJson) as Record<string, unknown>;
+      const parsed = ingestReviewBodySchema.safeParse(JSON.parse(reviewJson));
+      if (!parsed.success) {
+        showToast("Review JSON must match the mapping contract.", "error");
+        return;
+      }
+      body = parsed.data;
     } catch {
       showToast("Review body must be valid JSON.", "error");
       return;
@@ -283,6 +312,32 @@ export function IngestionTab() {
   const errors = jobStatus?.errors ?? [];
   const warnings = jobStatus?.warnings ?? [];
   const fieldStatus = jobStatus?.field_status;
+  const tableMeta = useMemo(() => {
+    const tm = jobStatus?.table_metadata;
+    return tm && typeof tm === "object" ? tm : {};
+  }, [jobStatus?.table_metadata]);
+
+  const reviewReasons = useMemo(
+    () => asStringArray(asRecord(tableMeta)?.review_reasons),
+    [tableMeta],
+  );
+  const reviewConflicts = useMemo(() => {
+    const raw = asRecord(tableMeta)?.conflicts;
+    return Array.isArray(raw) ? raw : [];
+  }, [tableMeta]);
+  const proposedMapping = useMemo(() => {
+    const raw = asRecord(tableMeta)?.proposed_mapping;
+    return asRecord(raw);
+  }, [tableMeta]);
+
+  useEffect(() => {
+    if (!selectedJobId || !jobStatus) return;
+    if (jobStatus.status !== "awaiting_review") return;
+    if (!proposedMapping) return;
+    if (reviewPrefillJobRef.current === selectedJobId) return;
+    setReviewJson(JSON.stringify({ mapping: proposedMapping }, null, 2));
+    reviewPrefillJobRef.current = selectedJobId;
+  }, [selectedJobId, jobStatus, proposedMapping]);
 
   const selectedSummary = useMemo(
     () => jobs.find((j) => j.job_id === selectedJobId),
@@ -294,9 +349,14 @@ export function IngestionTab() {
       <header className="ingestion-tab__header">
         <h1 className="ingestion-tab__title">Ingestion</h1>
         <p className="ingestion-tab__lead">
-          Upload CSVs, track async jobs, and complete HITL mapping review when
-          the worker pauses at{" "}
-          <code className="demo-shell__code">awaiting_review</code>.
+          Upload CSVs, track jobs, and complete HITL mapping review when the
+          worker pauses at{" "}
+          <code className="demo-shell__code">awaiting_review</code>. In this
+          dev build the worker usually runs right after upload; in production
+          jobs are picked up on a schedule unless configured otherwise.{" "}
+          <strong>Accessible companies</strong> (sidebar) only affects agent
+          chat scope — it does not block ingestion; use the company name field
+          above for the logical company row.
         </p>
       </header>
 
@@ -311,7 +371,7 @@ export function IngestionTab() {
               className="ingestion-tab__input"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              placeholder="Logical company (creates / resolves companies row)"
+              placeholder="e.g. Company A or company_a (matches seeded company-a)"
               required
               autoComplete="off"
             />
@@ -497,6 +557,49 @@ export function IngestionTab() {
                       label="table_metadata"
                     />
                   </details>
+                ) : null}
+
+                {jobStatus.status === "awaiting_review" ? (
+                  <section className="ingestion-tab__hitlCard" aria-label="HITL context">
+                    <h3 className="ingestion-tab__h3">Review context</h3>
+                    {reviewReasons.length > 0 ? (
+                      <div>
+                        <p className="ingestion-tab__muted">Blocking reasons</p>
+                        <ul className="ingestion-tab__reasonList">
+                          {reviewReasons.map((reason) => (
+                            <li key={reason}>
+                              <code className="demo-shell__code">{reason}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    {reviewConflicts.length > 0 ? (
+                      <details className="ingestion-tab__details">
+                        <summary>Detected mapping conflicts ({reviewConflicts.length})</summary>
+                        <JsonCollapse data={reviewConflicts} label="conflicts" />
+                      </details>
+                    ) : null}
+                    {proposedMapping ? (
+                      <div className="ingestion-tab__proposedActions">
+                        <button
+                          type="button"
+                          className="ingestion-tab__btn ingestion-tab__btn--ghost"
+                          onClick={() =>
+                            setReviewJson(
+                              JSON.stringify({ mapping: proposedMapping }, null, 2),
+                            )
+                          }
+                        >
+                          Use proposed mapping
+                        </button>
+                        <details className="ingestion-tab__details">
+                          <summary>Preview proposed mapping</summary>
+                          <JsonCollapse data={proposedMapping} label="proposed_mapping" />
+                        </details>
+                      </div>
+                    ) : null}
+                  </section>
                 ) : null}
 
                 <form

@@ -4,20 +4,18 @@ import { z } from "zod";
 import { resolveAuth } from "@/lib/server/auth";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
+import { parseApprovedIngestMapping } from "@/lib/server/ingest-csv";
 import {
   applyReviewAndRequeue,
   getIngestJob,
 } from "@/lib/server/ingest-repository";
 import { processIngestJob } from "@/lib/server/ingest-worker";
+import { ingestReviewBodySchema } from "@/lib/types/api";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const uuidParam = z.string().uuid();
-
-const reviewBodySchema = z.object({
-  mapping: z.record(z.unknown()),
-});
 
 type RouteContext = { params: Promise<{ job_id: string }> };
 
@@ -44,9 +42,32 @@ export async function PATCH(
     return jsonError(400, "VALIDATION", "Expected JSON body");
   }
 
-  const parsed = reviewBodySchema.safeParse(json);
+  const parsed = ingestReviewBodySchema.safeParse(json);
   if (!parsed.success) {
-    return jsonError(422, "UNPROCESSABLE", "Body must include `mapping` object");
+    return jsonError(
+      422,
+      "UNPROCESSABLE",
+      "Invalid review payload for `mapping`",
+      {
+        reason_code: "UNSUPPORTED_FILE_SHAPE",
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+    );
+  }
+
+  const normalizedMapping = parseApprovedIngestMapping(parsed.data.mapping);
+  if (!normalizedMapping) {
+    return jsonError(
+      422,
+      "UNPROCESSABLE",
+      "Review mapping is invalid or incomplete",
+      {
+        reason_code: "UNSUPPORTED_FILE_SHAPE",
+      },
+    );
   }
 
   const pool = getPool();
@@ -71,7 +92,7 @@ export async function PATCH(
     const updated = await applyReviewAndRequeue(
       client,
       jobId,
-      parsed.data.mapping as Record<string, unknown>,
+      normalizedMapping as unknown as Record<string, unknown>,
     );
     if (!updated) {
       return jsonError(409, "CONFLICT", "Job review state changed; retry");

@@ -1,15 +1,20 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { shouldAutoProcessIngestAfterUpload } from "@/lib/env";
 import { resolveOrCreateCompany } from "@/lib/server/company-resolve";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
-import { insertIngestJob, listIngestJobs } from "@/lib/server/ingest-repository";
+import {
+  getIngestJob,
+  insertIngestJob,
+  listIngestJobs,
+} from "@/lib/server/ingest-repository";
+import { fingerprintIngestFileContent } from "@/lib/server/ingest-content-fingerprint";
+import { parseCsvContent } from "@/lib/server/ingest-csv";
+import { putIngestFile, storageMetadataForTable } from "@/lib/server/ingest-storage";
 import { resolveAuth } from "@/lib/server/auth";
+import { processIngestJob } from "@/lib/server/ingest-worker";
 
 import type { IngestJobAcceptResponse, IngestListResponse } from "@/lib/types/api";
 
@@ -78,32 +83,109 @@ export async function POST(request: Request) {
     fileEntry.name && fileEntry.name.length > 0 ? fileEntry.name : "upload.csv";
 
   const buf = Buffer.from(await fileEntry.arrayBuffer());
+  const contentSha256 = fingerprintIngestFileContent(buf);
+
+  let records: Record<string, string>[];
+  try {
+    records = parseCsvContent(buf.toString("utf8"));
+  } catch {
+    return jsonError(400, "VALIDATION", "CSV could not be parsed");
+  }
+  if (records.length === 0) {
+    return jsonError(400, "VALIDATION", "CSV has no data rows");
+  }
 
   const client = await pool.connect();
   try {
     const company = await resolveOrCreateCompany(client, companyName);
 
-    const dir = path.join(os.tmpdir(), "tatra-ingest");
-    await mkdir(dir, { recursive: true });
-
     const { id: jobId } = await insertIngestJob(client, {
       companyId: company.id,
       filename,
       storagePath: null,
+      contentSha256,
+      canonicalFingerprint: null,
     });
 
-    const storagePath = path.join(dir, `${jobId}.csv`);
-    await writeFile(storagePath, buf);
+    let putResult;
+    try {
+      putResult = await putIngestFile(jobId, filename, buf);
+    } catch (error) {
+      await client.query(
+        `UPDATE ingest_jobs
+         SET status = 'failed',
+             stage = null,
+             errors = $2::jsonb,
+             updated_at = now()
+         WHERE id = $1`,
+        [
+          jobId,
+          JSON.stringify([
+            {
+              message: "Failed to persist uploaded CSV to durable storage",
+              detail: String(error),
+            },
+          ]),
+        ],
+      );
+      return jsonError(
+        502,
+        "INGEST_STORAGE_PERSIST_FAILED",
+        "Upload accepted but file persistence failed",
+        { job_id: jobId },
+      );
+    }
+
+    const mergedTableMetadata = JSON.stringify(
+      storageMetadataForTable(putResult.backend, putResult.bytes),
+    );
 
     await client.query(
-      `UPDATE ingest_jobs SET storage_path = $2, updated_at = now() WHERE id = $1`,
-      [jobId, storagePath],
+      `UPDATE ingest_jobs
+       SET storage_path = $2,
+           table_metadata = COALESCE(table_metadata, '{}'::jsonb) || $3::jsonb,
+           updated_at = now()
+       WHERE id = $1`,
+      [jobId, putResult.storagePath, mergedTableMetadata],
     );
+
+    let deliveryMode: "inline" | "async" = "async";
+    let inlineMessage = "Job accepted; the scheduled worker will pick it up.";
+    if (shouldAutoProcessIngestAfterUpload()) {
+      deliveryMode = "inline";
+      await processIngestJob(client, jobId);
+      const after = await getIngestJob(client, jobId);
+      const st = after?.status ?? "queued";
+      if (st === "complete") {
+        inlineMessage = "Ingest finished successfully.";
+      } else if (st === "awaiting_review") {
+        inlineMessage =
+          "Mapping needs review — submit the PATCH JSON below when ready.";
+      } else if (st === "failed") {
+        inlineMessage =
+          "Ingest failed — see job errors in the detail panel.";
+      } else if (st === "queued") {
+        inlineMessage =
+          "Job could not run inline (e.g. lock); still queued for the worker.";
+        deliveryMode = "async";
+      } else {
+        inlineMessage = `Job status: ${st}.`;
+      }
+      const body: IngestJobAcceptResponse = {
+        job_id: jobId,
+        status: st,
+        message: inlineMessage,
+        delivery_mode: deliveryMode,
+        final_status: st,
+      };
+      return NextResponse.json(body, { status: 202 });
+    }
 
     const body: IngestJobAcceptResponse = {
       job_id: jobId,
       status: "queued",
-      message: "Job accepted",
+      message: inlineMessage,
+      delivery_mode: deliveryMode,
     };
     return NextResponse.json(body, { status: 202 });
   } finally {

@@ -7,6 +7,7 @@ function csvCell(value: string): string {
 
 const HEADERS = [
   "id",
+  "company_name",
   "account_name",
   "owner",
   "rank",
@@ -39,6 +40,7 @@ export function accountsToCsv(rows: AccountRow[]): string {
         : "";
     const vals = [
       row.id,
+      row.company_name ?? "",
       row.account_name,
       row.owner ?? "",
       row.rank ?? "",

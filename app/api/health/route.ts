@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 
 import {
+  getIngestCsvParserMode,
   isAnthropicApiKeyConfigured,
+  isIngestAnalyzerEnabled,
+  isIngestStrictReviewEnabled,
   isLangfuseConfigured,
   isNeo4jConfigured,
   isUpstashRedisConfigured,
@@ -15,10 +18,12 @@ import packageJson from "../../../package.json";
 
 export const runtime = "nodejs";
 
-export async function GET(): Promise<NextResponse<HealthResponse>> {
+export async function GET(
+  request: Request,
+): Promise<NextResponse<HealthResponse>> {
   let database = false;
-  const url = getOptionalDatabaseUrl();
-  if (url) {
+  const dbUrl = getOptionalDatabaseUrl();
+  if (dbUrl) {
     const pool = getPool();
     if (pool) {
       try {
@@ -30,6 +35,9 @@ export async function GET(): Promise<NextResponse<HealthResponse>> {
     }
   }
 
+  const reqUrl = new URL(request.url);
+  const includeIngest = reqUrl.searchParams.get("include") === "ingest";
+
   const body: HealthResponse = {
     ok: true,
     version: packageJson.version,
@@ -38,6 +46,15 @@ export async function GET(): Promise<NextResponse<HealthResponse>> {
     neo4j_configured: isNeo4jConfigured(),
     redis_configured: isUpstashRedisConfigured(),
     langfuse_configured: isLangfuseConfigured(),
+    ...(includeIngest
+      ? {
+          ingest: {
+            analyzer_enabled: isIngestAnalyzerEnabled(),
+            csv_parser_mode: getIngestCsvParserMode(),
+            strict_review: isIngestStrictReviewEnabled(),
+          },
+        }
+      : {}),
   };
   return NextResponse.json(body);
 }
