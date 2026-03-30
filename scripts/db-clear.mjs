@@ -13,6 +13,11 @@ import pg from "pg";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// IMPORTANT: destructive script guard.
+// We capture confirmation *before* loading `.env` so that `DB_CLEAR_CONFIRM`
+// in `.env` cannot accidentally enable the wipe.
+const confirmFromShell = process.env.DB_CLEAR_CONFIRM;
+
 // Load local `.env` so `DATABASE_URL` exists when running via npm scripts.
 dotenv.config({
   path: path.join(process.cwd(), ".env"),
@@ -24,9 +29,10 @@ if (!url) {
   process.exit(1);
 }
 
-if (process.env.DB_CLEAR_CONFIRM !== "true") {
+if (confirmFromShell !== "true") {
   console.error(
-    "Refusing to clear database without confirmation. Set DB_CLEAR_CONFIRM=true to continue.",
+    "Refusing to clear database without confirmation from the running shell. " +
+      'Set `DB_CLEAR_CONFIRM=true` in your shell for this command.',
   );
   process.exit(1);
 }
