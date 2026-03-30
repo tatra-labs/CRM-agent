@@ -247,7 +247,19 @@ export function IngestionTab() {
     try {
       const res = await postIngestMultipart(file, companyName.trim());
       rememberIngestJobId(res.job_id);
-      showToast(`Job ${res.job_id.slice(0, 8)}… queued`, "info");
+      const modeHint =
+        res.delivery_mode === "inline"
+          ? res.final_status ?? res.status
+          : "queued (async)";
+      showToast(
+        res.message ??
+          `Job ${res.job_id.slice(0, 8)}… ${modeHint}`,
+        res.final_status === "complete"
+          ? "success"
+          : res.final_status === "failed"
+            ? "error"
+            : "info",
+      );
       setFile(null);
       setCompanyName("");
       setSelectedJobId(res.job_id);
@@ -298,7 +310,10 @@ export function IngestionTab() {
   const errors = jobStatus?.errors ?? [];
   const warnings = jobStatus?.warnings ?? [];
   const fieldStatus = jobStatus?.field_status;
-  const tableMeta = jobStatus?.table_metadata ?? {};
+  const tableMeta = useMemo(() => {
+    const tm = jobStatus?.table_metadata;
+    return tm && typeof tm === "object" ? tm : {};
+  }, [jobStatus?.table_metadata]);
 
   const reviewReasons = useMemo(
     () => asStringArray(asRecord(tableMeta)?.review_reasons),
@@ -332,9 +347,14 @@ export function IngestionTab() {
       <header className="ingestion-tab__header">
         <h1 className="ingestion-tab__title">Ingestion</h1>
         <p className="ingestion-tab__lead">
-          Upload CSVs, track async jobs, and complete HITL mapping review when
-          the worker pauses at{" "}
-          <code className="demo-shell__code">awaiting_review</code>.
+          Upload CSVs, track jobs, and complete HITL mapping review when the
+          worker pauses at{" "}
+          <code className="demo-shell__code">awaiting_review</code>. In this
+          dev build the worker usually runs right after upload; in production
+          jobs are picked up on a schedule unless configured otherwise.{" "}
+          <strong>Accessible companies</strong> (sidebar) only affects agent
+          chat scope — it does not block ingestion; use the company name field
+          above for the logical company row.
         </p>
       </header>
 

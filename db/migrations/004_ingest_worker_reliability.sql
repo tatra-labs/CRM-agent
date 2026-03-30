@@ -2,10 +2,16 @@
 -- - retry scheduling columns
 -- - stage enum expansion for richer progress
 -- - queue scan index for retry-ready jobs
+--
+-- One column per ALTER for broad PostgreSQL compatibility with IF NOT EXISTS.
 
 ALTER TABLE ingest_jobs
-  ADD COLUMN IF NOT EXISTS attempt_count INT NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS next_retry_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS attempt_count INT NOT NULL DEFAULT 0;
+
+ALTER TABLE ingest_jobs
+  ADD COLUMN IF NOT EXISTS next_retry_at TIMESTAMPTZ;
+
+ALTER TABLE ingest_jobs
   ADD COLUMN IF NOT EXISTS last_error_code TEXT;
 
 ALTER TABLE ingest_jobs

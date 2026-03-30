@@ -144,8 +144,13 @@ export type AccountsQueryParams = z.infer<typeof accountsQueryParamsSchema>;
 
 export const ingestJobAcceptResponseSchema = z.object({
   job_id: z.string(),
+  /** Reflects job row after inline worker, or `queued` when processing is async. */
   status: z.string(),
   message: z.string().optional(),
+  /** `inline` = worker ran in this request; `async` = wait for cron / internal worker. */
+  delivery_mode: z.enum(["inline", "async"]).optional(),
+  /** Present when `delivery_mode` is `inline` — terminal or in-progress state after worker. */
+  final_status: z.string().optional(),
 });
 
 export type IngestJobAcceptResponse = z.infer<

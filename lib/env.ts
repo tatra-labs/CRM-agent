@@ -198,3 +198,19 @@ export function isIngestStrictReviewEnabled(): boolean {
   const v = raw.toLowerCase().trim();
   return v === "1" || v === "true" || v === "yes";
 }
+
+/**
+ * After `POST /api/ingest`, run the ingest worker on the same request so jobs do not
+ * sit in `queued` until cron (local dev has no Vercel cron).
+ * - Default: **true** when `NODE_ENV !== "production"`, else **false** (use cron or manual trigger).
+ * - Override: `INGEST_AUTO_PROCESS_AFTER_UPLOAD=true|false`.
+ */
+export function shouldAutoProcessIngestAfterUpload(): boolean {
+  const raw = optional("INGEST_AUTO_PROCESS_AFTER_UPLOAD");
+  if (raw !== undefined) {
+    const v = raw.toLowerCase().trim();
+    if (v === "0" || v === "false" || v === "no") return false;
+    if (v === "1" || v === "true" || v === "yes") return true;
+  }
+  return process.env.NODE_ENV !== "production";
+}

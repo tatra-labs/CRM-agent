@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { shouldAutoProcessIngestAfterUpload } from "@/lib/env";
 import { resolveOrCreateCompany } from "@/lib/server/company-resolve";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
-import { insertIngestJob, listIngestJobs } from "@/lib/server/ingest-repository";
+import {
+  getIngestJob,
+  insertIngestJob,
+  listIngestJobs,
+} from "@/lib/server/ingest-repository";
 import { putIngestFile, storageMetadataForTable } from "@/lib/server/ingest-storage";
 import { resolveAuth } from "@/lib/server/auth";
+import { processIngestJob } from "@/lib/server/ingest-worker";
 
 import type { IngestJobAcceptResponse, IngestListResponse } from "@/lib/types/api";
 
@@ -128,10 +134,43 @@ export async function POST(request: Request) {
       [jobId, putResult.storagePath, mergedTableMetadata],
     );
 
+    let deliveryMode: "inline" | "async" = "async";
+    let inlineMessage = "Job accepted; the scheduled worker will pick it up.";
+    if (shouldAutoProcessIngestAfterUpload()) {
+      deliveryMode = "inline";
+      await processIngestJob(client, jobId);
+      const after = await getIngestJob(client, jobId);
+      const st = after?.status ?? "queued";
+      if (st === "complete") {
+        inlineMessage = "Ingest finished successfully.";
+      } else if (st === "awaiting_review") {
+        inlineMessage =
+          "Mapping needs review — submit the PATCH JSON below when ready.";
+      } else if (st === "failed") {
+        inlineMessage =
+          "Ingest failed — see job errors in the detail panel.";
+      } else if (st === "queued") {
+        inlineMessage =
+          "Job could not run inline (e.g. lock); still queued for the worker.";
+        deliveryMode = "async";
+      } else {
+        inlineMessage = `Job status: ${st}.`;
+      }
+      const body: IngestJobAcceptResponse = {
+        job_id: jobId,
+        status: st,
+        message: inlineMessage,
+        delivery_mode: deliveryMode,
+        final_status: st,
+      };
+      return NextResponse.json(body, { status: 202 });
+    }
+
     const body: IngestJobAcceptResponse = {
       job_id: jobId,
       status: "queued",
-      message: "Job accepted",
+      message: inlineMessage,
+      delivery_mode: deliveryMode,
     };
     return NextResponse.json(body, { status: 202 });
   } finally {
