@@ -1,5 +1,7 @@
 /**
- * Clears app data by truncating all `public` schema tables.
+ * Clears app data by truncating all `public` schema tables (schema + migrations
+ * table kept). To drop the entire `public` schema and re-run migrations, use
+ * `npm run db:init` with `DB_INIT_CONFIRM=true` instead.
  *
  * Safety: requires `DB_CLEAR_CONFIRM=true` to run (in `.env` or your shell).
  *

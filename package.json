@@ -11,6 +11,7 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:ensure-ingest-reliability": "node scripts/ensure-ingest-worker-reliability.mjs",
     "db:clear": "node scripts/db-clear.mjs",
+    "db:init": "node scripts/db-init.mjs",
     "ci": "npm run lint && npm run typecheck && npm run test:ingest && npm run build",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
