@@ -386,6 +386,14 @@ export const healthResponseSchema = z.object({
   neo4j_configured: z.boolean().optional(),
   redis_configured: z.boolean().optional(),
   langfuse_configured: z.boolean().optional(),
+  /** Present when `GET /api/health?include=ingest` — non-secret ingestion rollout flags. */
+  ingest: z
+    .object({
+      analyzer_enabled: z.boolean(),
+      csv_parser_mode: z.enum(["sync", "stream"]),
+      strict_review: z.boolean(),
+    })
+    .optional(),
 });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

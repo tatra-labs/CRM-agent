@@ -1,4 +1,7 @@
-import { getIngestMappingConfidenceThreshold } from "@/lib/env";
+import {
+  getIngestMappingConfidenceThreshold,
+  isIngestStrictReviewEnabled,
+} from "@/lib/env";
 import {
   TATRA_COLUMN_FIELDS,
   parseUsDate,
@@ -321,6 +324,10 @@ export function analyzeIngestSchema(
       observed_values_sample: sample,
     };
   });
+
+  if (isIngestStrictReviewEnabled()) {
+    reviewReasons.add("LOW_CONFIDENCE_MAPPING");
+  }
 
   return {
     tatra,

@@ -14,6 +14,7 @@ import {
 } from "@/lib/server/ingest-csv";
 import { analyzeIngestSchema } from "@/lib/server/ingest-analyzer";
 import {
+  isIngestAnalyzerEnabled,
   getIngestMappingConfidenceThreshold,
   getIngestWorkerBaseBackoffSeconds,
   getIngestWorkerMaxAttempts,
@@ -339,6 +340,58 @@ export async function processIngestJob(
 
   if (mapped === null && !approved) {
     await setJobStage(client, jobId, "map");
+    if (!isIngestAnalyzerEnabled()) {
+      timer.tick("mapping");
+      const proposedPatchDisabled = {
+        mapping: {
+          columns: {
+            account_name: "",
+          },
+        },
+      };
+      const baseTmAnalyzerOff =
+        job.table_metadata && typeof job.table_metadata === "object"
+          ? ({ ...job.table_metadata } as Record<string, unknown>)
+          : {};
+      const okAnalyzerOff = await markJobAwaitingReview(client, jobId, {
+        ...baseTmAnalyzerOff,
+        headers,
+        row_count: records.length,
+        sample_rows: records.slice(0, 3),
+        review_hint:
+          "Automatic schema analysis is disabled (INGEST_ANALYZER_ENABLED=false). PATCH with { \"mapping\": { \"preset\": \"company_a\" | \"company_b\" } } or column mapping.",
+        telemetry: {
+          run_started_at: runStartedAt,
+          stages_ms: timer.stages_ms,
+          total_ms: timer.totalMs(),
+          source_rows: records.length,
+          analyzer_disabled: true,
+        },
+      }, {
+        blockingReasons: ["UNSUPPORTED_FILE_SHAPE"],
+        proposedPatch: proposedPatchDisabled,
+      });
+      if (!okAnalyzerOff) {
+        await recordIngestFailureTelemetry(
+          client,
+          jobId,
+          timer,
+          "INGEST_REVIEW_TRANSITION_FAILED",
+          "mapping",
+        );
+        return handleJobFailure(client, jobId, {
+          errorCode: "INGEST_REVIEW_TRANSITION_FAILED",
+          message: "Failed transitioning job to awaiting_review",
+          transient: true,
+          attemptCount,
+        });
+      }
+      ingestLogEvent("info", "ingest_job_awaiting_review", {
+        job_id: jobId,
+        review_reasons: ["UNSUPPORTED_FILE_SHAPE"],
+      });
+      return { ok: true, awaiting_review: true };
+    }
     analyzerResult = analyzeIngestSchema(records, headers);
     await replaceIngestMetadataFromAnalysis(client, jobId, analyzerResult);
     if (analyzerResult.reviewRequired) {

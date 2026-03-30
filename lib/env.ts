@@ -173,3 +173,28 @@ export function getIngestLogRedactRowSamples(): boolean {
   const v = raw.toLowerCase().trim();
   return v === "1" || v === "true" || v === "yes";
 }
+
+/** Phase 8: when false, unknown-schema jobs skip heuristic analysis and require HITL mapping. */
+export function isIngestAnalyzerEnabled(): boolean {
+  const raw = optional("INGEST_ANALYZER_ENABLED");
+  if (raw === undefined) return true;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/** Phase 8: `sync` (default) or `stream` — stream uses same in-memory parse until storage streams exist. */
+export type IngestCsvParserMode = "sync" | "stream";
+
+export function getIngestCsvParserMode(): IngestCsvParserMode {
+  const raw = (optional("INGEST_CSV_PARSER_MODE") ?? "sync").toLowerCase().trim();
+  if (raw === "stream") return "stream";
+  return "sync";
+}
+
+/** Phase 8: force every analyzer run to require human review (even high-confidence mappings). */
+export function isIngestStrictReviewEnabled(): boolean {
+  const raw = optional("INGEST_STRICT_REVIEW");
+  if (!raw) return false;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}

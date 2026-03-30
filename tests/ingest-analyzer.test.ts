@@ -75,3 +75,38 @@ test("analyzer requires review when required account field cannot be mapped", ()
   assert.equal(result.tatra.account_name, undefined);
 });
 
+test("strict review forces human review even for high-confidence mappings", () => {
+  process.env.INGEST_STRICT_REVIEW = "true";
+  try {
+    const headers = [
+      "company_name",
+      "rep_assigned",
+      "acct_tier",
+      "last_touch_date",
+      "region_state",
+      "market_segment",
+      "vertical",
+      "sales_territory",
+      "crm_id",
+    ];
+    const records = [
+      {
+        company_name: "Pinnacle Supply & Associates",
+        rep_assigned: "Rachel Grant",
+        acct_tier: "A",
+        last_touch_date: "07/21/2025",
+        region_state: "CA",
+        market_segment: "Enterprise",
+        vertical: "Manufacturing",
+        sales_territory: "West",
+        crm_id: "CRM-001",
+      },
+    ];
+    const result = analyzeIngestSchema(records, headers);
+    assert.equal(result.reviewRequired, true);
+    assert.ok(result.reviewReasons.includes("LOW_CONFIDENCE_MAPPING"));
+  } finally {
+    delete process.env.INGEST_STRICT_REVIEW;
+  }
+});
+

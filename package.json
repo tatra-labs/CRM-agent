@@ -10,12 +10,13 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:clear": "node scripts/db-clear.mjs",
-    "ci": "npm run lint && npm run typecheck && npm run build",
+    "ci": "npm run lint && npm run typecheck && npm run test:ingest && npm run build",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:install": "playwright install chromium",
     "test:analyzer": "tsx --test tests/ingest-analyzer.test.ts",
-    "test:telemetry": "tsx --test tests/ingest-telemetry.test.ts"
+    "test:telemetry": "tsx --test tests/ingest-telemetry.test.ts",
+    "test:ingest": "tsx --test tests/ingest-analyzer.test.ts tests/ingest-telemetry.test.ts tests/ingest-csv.test.ts tests/ingest-review-schema.test.ts tests/ingest-status-progress.test.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.37.0",

@@ -1,5 +1,7 @@
 import { parse } from "csv-parse/sync";
 
+import { getIngestCsvParserMode, type IngestCsvParserMode } from "@/lib/env";
+
 export type CsvProfile = "company_a" | "company_b" | "unknown";
 
 export function computeMatchKey(accountName: string): string {
@@ -36,7 +38,8 @@ export function detectProfile(headerKeys: string[]): CsvProfile {
   return "unknown";
 }
 
-export function parseCsvContent(content: string): Record<string, string>[] {
+/** Parses full CSV text in memory (sync). Used by both parser modes until streaming-from-storage exists. */
+export function parseCsvContentSync(content: string): Record<string, string>[] {
   const records = parse(content, {
     columns: true,
     skip_empty_lines: true,
@@ -44,6 +47,25 @@ export function parseCsvContent(content: string): Record<string, string>[] {
     relax_column_count: true,
   }) as Record<string, string>[];
   return records;
+}
+
+/**
+ * Parses CSV using `INGEST_CSV_PARSER_MODE`. `stream` currently aliases the sync path
+ * (same memory envelope); flag exists for rollout and future chunked reads.
+ */
+export function parseCsvContent(content: string): Record<string, string>[] {
+  return parseCsvContentWithMode(content, getIngestCsvParserMode());
+}
+
+/** Test hook: explicit parser mode without reading `process.env`. */
+export function parseCsvContentWithMode(
+  content: string,
+  mode: IngestCsvParserMode,
+): Record<string, string>[] {
+  if (mode === "stream") {
+    return parseCsvContentSync(content);
+  }
+  return parseCsvContentSync(content);
 }
 
 export type MappedAccountRow = {
