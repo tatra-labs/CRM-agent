@@ -40,7 +40,11 @@ export type {
 } from "@/lib/server/agent-part2/supervisor";
 export { extractFirstJsonObject } from "@/lib/server/agent-part2/parse-model-json";
 export { buildScopedSqlQuery } from "@/lib/server/agent-part2/sql-scope";
-export { InMemoryTcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
+export {
+  InMemoryTcrcServicePart2,
+  TcrcServicePart2,
+} from "@/lib/server/agent-part2/tcrc-service";
+export type { TcrcServicePart2Options } from "@/lib/server/agent-part2/tcrc-service";
 export { createPart2ToolAdapters } from "@/lib/server/agent-part2/tool-adapters";
 export type {
   CreatePart2ToolAdaptersInput,

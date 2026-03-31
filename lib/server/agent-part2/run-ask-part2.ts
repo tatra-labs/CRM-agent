@@ -10,7 +10,7 @@ import { runClarifierAgentPart2 } from "@/lib/server/agent-part2/agents/clarifie
 import { runCypherAgentPart2 } from "@/lib/server/agent-part2/agents/cypher";
 import { runSqlAgentPart2 } from "@/lib/server/agent-part2/agents/sql";
 import { createPart2ToolAdapters, type Part2ToolCallLogEntry } from "@/lib/server/agent-part2/tool-adapters";
-import { InMemoryTcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
+import { TcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
 import type { AgentStatePart2, CypherAgentResult, SqlAgentResult } from "@/lib/server/agent-part2/types";
 import { emptyCompanyScopeErrorPart2 } from "@/lib/server/agent-part2/tools";
 
@@ -120,7 +120,7 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
   }
 
   const toolLog: Part2ToolCallLogEntry[] = [];
-  const tcrc = new InMemoryTcrcServicePart2();
+  const tcrc = new TcrcServicePart2();
   const pool = getPool();
   const tools = createPart2ToolAdapters({
     pool,

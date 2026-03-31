@@ -366,6 +366,7 @@ export async function getTcrcEntryById(
   result_type: string;
   raw_payload: unknown;
   summary_payload: unknown;
+  shape_metadata: unknown;
 } | null> {
   const r = await client.query<{
     id: string;
@@ -373,15 +374,57 @@ export async function getTcrcEntryById(
     result_type: string;
     raw_payload: unknown;
     summary_payload: unknown;
+    shape_metadata: unknown;
   }>(
     `
-    SELECT id, agent_session_id, result_type, raw_payload, summary_payload
+    SELECT id, agent_session_id, result_type, raw_payload, summary_payload, shape_metadata
     FROM tool_result_cache_entries
     WHERE id = $1::uuid
     `,
     [resultId],
   );
   return r.rows[0] ?? null;
+}
+
+export async function listRecentTcrcEntries(
+  client: PoolClient,
+  agentSessionId: string,
+  limit: number,
+): Promise<
+  {
+    id: string;
+    result_type: string;
+    raw_payload: unknown;
+    summary_payload: unknown;
+    shape_metadata: unknown;
+    created_at: string;
+  }[]
+> {
+  const r = await client.query<{
+    id: string;
+    result_type: string;
+    raw_payload: unknown;
+    summary_payload: unknown;
+    shape_metadata: unknown;
+    created_at: Date;
+  }>(
+    `
+    SELECT id, result_type, raw_payload, summary_payload, shape_metadata, created_at
+    FROM tool_result_cache_entries
+    WHERE agent_session_id = $1::uuid
+    ORDER BY created_at DESC
+    LIMIT $2
+    `,
+    [agentSessionId, Math.min(Math.max(1, limit), 100)],
+  );
+  return r.rows.map((row) => ({
+    id: row.id,
+    result_type: row.result_type,
+    raw_payload: row.raw_payload,
+    summary_payload: row.summary_payload,
+    shape_metadata: row.shape_metadata,
+    created_at: toIso(row.created_at),
+  }));
 }
 
 export async function insertTcrcOp(

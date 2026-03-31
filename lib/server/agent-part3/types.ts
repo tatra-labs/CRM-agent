@@ -78,7 +78,11 @@ export const toolCallSummarySchema = z.object({
 });
 export type ToolCallSummary = z.infer<typeof toolCallSummarySchema>;
 
-export const tcrcResultIdSchema = z.string().regex(/^R[0-9a-z_-]+$/i);
+/** UUID rows from Postgres TCRC or `R…` tokens when bridged from tooling. */
+export const tcrcResultIdSchema = z.union([
+  z.string().uuid(),
+  z.string().regex(/^R[0-9a-z_-]+$/i),
+]);
 export type TcrcResultId = z.infer<typeof tcrcResultIdSchema>;
 
 export const sqlAgentResultSchema = z.object({

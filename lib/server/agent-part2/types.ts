@@ -78,7 +78,11 @@ export const toolCallSummarySchema = z.object({
 });
 export type ToolCallSummary = z.infer<typeof toolCallSummarySchema>;
 
-export const tcrcResultIdSchema = z.string().regex(/^R[0-9a-z_-]+$/i);
+/** Part 2 uses `R…` tokens; Part 3 persistence may return UUID strings — both are valid TCRC handles. */
+export const tcrcResultIdSchema = z.union([
+  z.string().regex(/^R[0-9a-z_-]+$/i),
+  z.string().uuid(),
+]);
 export type TcrcResultId = z.infer<typeof tcrcResultIdSchema>;
 
 export const sqlAgentResultSchema = z.object({

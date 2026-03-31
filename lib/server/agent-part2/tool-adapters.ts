@@ -5,7 +5,7 @@ import { getNeo4jDatabaseName, getOptionalNeo4jDriver } from "@/lib/server/neo4j
 import { tavilySearch } from "@/lib/server/tavily";
 import type { TcrcAddPayload, TcrcResultId } from "@/lib/server/agent-part2/types";
 import { buildScopedSqlQuery } from "@/lib/server/agent-part2/sql-scope";
-import type { InMemoryTcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
+import type { TcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
 import type {
   AgentToolAdaptersPart2,
   CypherReadOnlyToolResult,
@@ -22,7 +22,7 @@ export type Part2ToolCallLogEntry = {
 
 export type CreatePart2ToolAdaptersInput = {
   pool: Pool | null;
-  tcrc: InMemoryTcrcServicePart2;
+  tcrc: TcrcServicePart2;
   onToolCall?: (entry: Part2ToolCallLogEntry) => void;
 };
 

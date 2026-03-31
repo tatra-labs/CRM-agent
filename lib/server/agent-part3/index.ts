@@ -39,3 +39,7 @@ export type {
   SupervisorLoopOptionsPart3,
   SupervisorStepEventPart3,
 } from "@/lib/server/agent-part3/supervisor";
+export { TcrcServicePart3 } from "@/lib/server/agent-part3/tcrc-service";
+export { summarizeTabularResultPart3 } from "@/lib/server/agent-part3/summarize-tool-result";
+export { extractFirstJsonObjectPart3 } from "@/lib/server/agent-part3/parse-model-json";
+export * from "@/lib/server/agent-part3/agents";

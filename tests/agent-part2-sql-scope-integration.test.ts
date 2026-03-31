@@ -4,7 +4,7 @@ import test from "node:test";
 import { getPool } from "@/lib/server/db";
 import { buildScopedSqlQuery } from "@/lib/server/agent-part2/sql-scope";
 import { createPart2ToolAdapters } from "@/lib/server/agent-part2/tool-adapters";
-import { InMemoryTcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
+import { TcrcServicePart2 } from "@/lib/server/agent-part2/tcrc-service";
 
 /**
  * Scope regression: session scope [A] must not return rows whose company_id is B.
@@ -46,7 +46,7 @@ test("SQL executor scoped to first company excludes other companies' rows", asyn
 
   const inner = `SELECT company_id, id FROM accounts`;
   const { text } = buildScopedSqlQuery(inner);
-  const tcrc = new InMemoryTcrcServicePart2();
+  const tcrc = new TcrcServicePart2();
   const adapters = createPart2ToolAdapters({ pool, tcrc });
 
   const exec = await adapters.executeSqlReadOnly({
