@@ -303,6 +303,32 @@ export function ObservationTrajectoryTimeline({ detail }: Props) {
         <h3 className="obs-trajectory__title">Detailed Agentic Timeline</h3>
         <span className="obs-trajectory__count">{items.length} events</span>
       </div>
+      <div className="obs-trajectory__legend" aria-label="Semantic change legend">
+        <span className="obs-trajectory__legendItem">
+          <span className="obs-trajectory__semanticBadge obs-trajectory__semanticBadge--progress">
+            progress
+          </span>
+          expected progress
+        </span>
+        <span className="obs-trajectory__legendItem">
+          <span className="obs-trajectory__semanticBadge obs-trajectory__semanticBadge--warn">
+            warn
+          </span>
+          needs attention
+        </span>
+        <span className="obs-trajectory__legendItem">
+          <span className="obs-trajectory__semanticBadge obs-trajectory__semanticBadge--error">
+            error
+          </span>
+          failure / risk
+        </span>
+        <span className="obs-trajectory__legendItem">
+          <span className="obs-trajectory__semanticBadge obs-trajectory__semanticBadge--info">
+            info
+          </span>
+          neutral context
+        </span>
+      </div>
       {items.length === 0 ? (
         <p className="obs-trajectory__empty">No detailed trajectory rows available.</p>
       ) : (

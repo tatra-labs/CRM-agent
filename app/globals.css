@@ -716,6 +716,21 @@ body {
   color: var(--demo-muted);
 }
 
+.obs-trajectory__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.74rem;
+  color: var(--demo-muted);
+}
+
+.obs-trajectory__legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .obs-trajectory__empty {
   margin: 0;
   color: var(--demo-muted);
@@ -823,6 +838,26 @@ body {
 }
 
 .obs-trajectory__semanticItem--info .obs-trajectory__semanticBadge {
+  border-color: #64b5f6;
+  color: #8dc7ff;
+}
+
+.obs-trajectory__semanticBadge--progress {
+  border-color: #4caf50;
+  color: #7ad27e;
+}
+
+.obs-trajectory__semanticBadge--warn {
+  border-color: #ffb74d;
+  color: #ffcf7b;
+}
+
+.obs-trajectory__semanticBadge--error {
+  border-color: #e57373;
+  color: #f0a8a8;
+}
+
+.obs-trajectory__semanticBadge--info {
   border-color: #64b5f6;
   color: #8dc7ff;
 }
