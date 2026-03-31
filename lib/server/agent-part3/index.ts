@@ -63,6 +63,15 @@ export {
 } from "@/lib/server/agent-part3/memory/session-summary";
 export type { RunSessionSummaryPipelineResult } from "@/lib/server/agent-part3/memory/session-summary";
 export { runSemanticExtractionAfterSummary } from "@/lib/server/agent-part3/memory/semantic-extract";
+export {
+  insertAgentStepEvent,
+  insertAgentToolDeadLetter,
+  persistAgentTurnObservability,
+} from "@/lib/server/agent-part3/repositories/agent-phase10-repository";
+export type {
+  InsertAgentStepEventInput,
+  SupervisorLlmSpanPart3,
+} from "@/lib/server/agent-part3/repositories/agent-phase10-repository";
 export { createPart3ChildRunners } from "@/lib/server/agent-part3/child-runners";
 export { runSupervisorDecisionLlmPart3 } from "@/lib/server/agent-part3/supervisor-llm";
 export { runChatPart3 } from "@/lib/server/agent-part3/run-chat-part3";

@@ -236,13 +236,46 @@ export function shouldAutoProcessIngestAfterUpload(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
-/**
- * Phase 9: when true, `POST /api/chat` runs the stateful Part 3 agent (DB + Anthropic required).
- * When false, the route returns the placeholder assistant message.
- */
-export function isAgentStatefulChatEnabled(): boolean {
-  const raw = optional("AGENT_STATEFUL_CHAT");
+function envTruthy(name: string): boolean {
+  const raw = optional(name);
   if (!raw) return false;
   const v = raw.toLowerCase().trim();
   return v === "1" || v === "true" || v === "yes";
+}
+
+/** When unset, treated as true (safe rollout: opt-out with explicit false). */
+function envTruthyDefaultTrue(name: string): boolean {
+  const raw = optional(name);
+  if (raw === undefined) return true;
+  const v = raw.toLowerCase().trim();
+  if (v === "0" || v === "false" || v === "no") return false;
+  return true;
+}
+
+/**
+ * Phase 9–10: stateful Part 3 chat (`POST /api/chat`). True when **`AGENT_STATEFUL_CHAT`** or
+ * **`AGENT_SYSTEM_2`** is enabled. When false, the route returns the placeholder assistant message.
+ */
+export function isAgentStatefulChatEnabled(): boolean {
+  return envTruthy("AGENT_STATEFUL_CHAT") || envTruthy("AGENT_SYSTEM_2");
+}
+
+/** Alias for rollout docs — same gate as `isAgentStatefulChatEnabled`. */
+export function isAgentSystem2Enabled(): boolean {
+  return isAgentStatefulChatEnabled();
+}
+
+/** Part 3 referral child + cache writes. Default on; set `REFERRAL_ENABLED=false` to disable. */
+export function isReferralFeatureEnabled(): boolean {
+  return envTruthyDefaultTrue("REFERRAL_ENABLED");
+}
+
+/** Semantic memory search + post-summary extraction. Default on; set `SEMANTIC_MEMORY_ENABLED=false` to disable without dropping tables. */
+export function isSemanticMemoryEnabled(): boolean {
+  return envTruthyDefaultTrue("SEMANTIC_MEMORY_ENABLED");
+}
+
+/** Neo4j / Cypher branch in Part 3 tool adapter. Default on; set `GRAPH_BRANCH_ENABLED=false` to SQL-only graph path. */
+export function isGraphBranchEnabled(): boolean {
+  return envTruthyDefaultTrue("GRAPH_BRANCH_ENABLED");
 }

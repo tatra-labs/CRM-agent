@@ -1,3 +1,4 @@
+import { isReferralFeatureEnabled } from "@/lib/env";
 import type { AgentStatePart3, ReferralResult } from "@/lib/server/agent-part3/types";
 
 /**
@@ -6,6 +7,12 @@ import type { AgentStatePart3, ReferralResult } from "@/lib/server/agent-part3/t
  */
 export async function runReferralAgentPart3(_state: AgentStatePart3): Promise<ReferralResult> {
   void _state;
+  if (!isReferralFeatureEnabled()) {
+    return {
+      resolved: false,
+      explanation: "Referral feature disabled (REFERRAL_ENABLED=false).",
+    };
+  }
   return {
     resolved: false,
     explanation: "Referral resolution not enabled for this deployment.",

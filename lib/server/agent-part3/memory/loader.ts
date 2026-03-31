@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 
+import { isSemanticMemoryEnabled } from "@/lib/env";
 import { SUPERVISOR_PROCEDURAL_MEMORY_PART3_V1 } from "@/lib/server/agent-part3/prompts/procedural-supervisor";
 import {
   loadProceduralMemory,
@@ -48,12 +49,14 @@ export async function loadMemoryPackForAgentTurn(
     input.agentSessionId,
     recentLimit,
   );
-  const semanticRaw = await searchSemanticMemoriesLexical(client, {
-    agentSessionId: input.agentSessionId,
-    queryText: input.userQueryText,
-    sessionSummaryHint: sessionSummary?.summary_text,
-    limit: semanticLimit,
-  });
+  const semanticRaw = isSemanticMemoryEnabled()
+    ? await searchSemanticMemoriesLexical(client, {
+        agentSessionId: input.agentSessionId,
+        queryText: input.userQueryText,
+        sessionSummaryHint: sessionSummary?.summary_text,
+        limit: semanticLimit,
+      })
+    : [];
 
   const recentTurns = [...recentDesc].reverse();
 

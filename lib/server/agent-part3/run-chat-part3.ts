@@ -11,6 +11,11 @@ import { applyMemoryPackToAgentState, loadMemoryPackForAgentTurn } from "@/lib/s
 import { runSessionSummaryPipelineIfNeeded } from "@/lib/server/agent-part3/memory/session-summary";
 import { AnthropicClientPart3 } from "@/lib/server/agent-part3/llm/anthropic-client";
 import {
+  insertAgentToolDeadLetter,
+  persistAgentTurnObservability,
+  type SupervisorLlmSpanPart3,
+} from "@/lib/server/agent-part3/repositories/agent-phase10-repository";
+import {
   createAgentSession,
   getAgentSessionByChatSessionId,
   getLastUserMessageTsForAgentSession,
@@ -180,6 +185,7 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
 
     const toolLog: Part3ToolCallLogEntry[] = [];
     const stepEvents: SupervisorStepEventPart3[] = [];
+    const supervisorLlmSpans: SupervisorLlmSpanPart3[] = [];
     const tcrc = new TcrcServicePart3(tx, agentSession.id);
     const tools = createPart3ToolAdapters({
       pool,
@@ -187,6 +193,17 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
       chatSessionId: input.chatSessionId,
       turnId: turnRow.id,
       onToolCall: (e) => toolLog.push(e),
+      onToolFailure: async (p) => {
+        await insertAgentToolDeadLetter(tx, {
+          agentSessionId: agentSession.id,
+          turnId: turnRow.id,
+          toolName: p.toolName,
+          failureStage: p.failureStage,
+          payloadDigest: p.payloadDigest,
+          errorMessage: p.errorMessage,
+          sessionCompanyScope: input.sessionCompanyScope,
+        });
+      },
     });
 
     const client = new AnthropicClientPart3();
@@ -206,6 +223,9 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
           ctx,
           proceduralMemoryText: memoryPack.proceduralMemoryText,
           tcrc,
+          onAfterLlm: async (span) => {
+            supervisorLlmSpans.push(span);
+          },
         }),
       children,
       tools,
@@ -215,6 +235,15 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
       onStep: (ev) => {
         stepEvents.push(ev);
       },
+    });
+
+    await persistAgentTurnObservability(tx, {
+      agentSessionId: agentSession.id,
+      turnId: turnRow.id,
+      sessionCompanyScope: input.sessionCompanyScope,
+      correlationId: requestId,
+      stepEvents,
+      supervisorLlmSpans,
     });
 
     const assistantText = await synthesizeAssistantMessagePart3({

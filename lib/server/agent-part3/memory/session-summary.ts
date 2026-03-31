@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 
+import { isSemanticMemoryEnabled } from "@/lib/env";
 import { getActivePromptTemplatePart3 } from "@/lib/server/agent-part3/prompts/registry";
 import {
   getLatestSessionSummaryTurnEnd,
@@ -103,13 +104,15 @@ export async function runSessionSummaryPipelineIfNeeded(
     },
   });
 
-  const { inserted } = await runSemanticExtractionAfterSummary(client, {
-    agentSessionId: input.agentSessionId,
-    sourceSummaryId: summaryId,
-    summaryText,
-    anthropic: input.anthropic,
-    correlationId: input.correlationId,
-  });
+  const { inserted } = isSemanticMemoryEnabled()
+    ? await runSemanticExtractionAfterSummary(client, {
+        agentSessionId: input.agentSessionId,
+        sourceSummaryId: summaryId,
+        summaryText,
+        anthropic: input.anthropic,
+        correlationId: input.correlationId,
+      })
+    : { inserted: 0 };
 
   return {
     ran: true,

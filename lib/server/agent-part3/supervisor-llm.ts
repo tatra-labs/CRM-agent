@@ -42,8 +42,16 @@ export async function runSupervisorDecisionLlmPart3(input: {
   ctx: SupervisorDecideContextPart3;
   proceduralMemoryText?: string;
   tcrc: TcrcServicePart3;
+  /** Phase 10: token/latency for `agent_step_events` (no prompt text). */
+  onAfterLlm?: (span: {
+    stepIndex: number;
+    promptVersion: string;
+    latencyMs: number;
+    inputTokens?: number;
+    outputTokens?: number;
+  }) => void | Promise<void>;
 }): Promise<SupervisorDecision> {
-  const { state, client, correlationId, ctx, proceduralMemoryText, tcrc } = input;
+  const { state, client, correlationId, ctx, proceduralMemoryText, tcrc, onAfterLlm } = input;
 
   const recent = await tcrc.listRecent(20);
   const tcrcIndex = recent.map((e) => {
@@ -77,8 +85,10 @@ fulfilled_sources: ${[...ctx.fulfilledSources].join(", ") || "none"}
 sufficiency: ${JSON.stringify(suff)}
 `.trim();
 
+  const promptVersion = `${built.promptVersion}_decide`;
+  const startedLlm = Date.now();
   const res = await client.createMessage({
-    promptVersion: `${built.promptVersion}_decide`,
+    promptVersion,
     correlationId,
     system: `${built.systemPrompt}\n\n${DECISION_JSON}`,
     messages: [
@@ -89,6 +99,15 @@ sufficiency: ${JSON.stringify(suff)}
     ],
     maxTokens: 2000,
     temperature: 0,
+  });
+
+  const latencyMs = Date.now() - startedLlm;
+  await onAfterLlm?.({
+    stepIndex: ctx.step,
+    promptVersion,
+    latencyMs,
+    inputTokens: res.usage?.inputTokens,
+    outputTokens: res.usage?.outputTokens,
   });
 
   const raw = extractFirstJsonObjectPart3(res.text);

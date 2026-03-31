@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import neo4j from "neo4j-driver";
 
+import { isGraphBranchEnabled } from "@/lib/env";
 import { getNeo4jDatabaseName, getOptionalNeo4jDriver } from "@/lib/server/neo4j";
 import { tavilySearch } from "@/lib/server/tavily";
 import type { TcrcAddPayload, TcrcResultId } from "@/lib/server/agent-part3/types";
@@ -20,6 +21,13 @@ export type Part3ToolCallLogEntry = {
   at: string;
 };
 
+export type Part3ToolFailurePayload = {
+  toolName: string;
+  failureStage: string;
+  errorMessage: string;
+  payloadDigest: Record<string, unknown>;
+};
+
 export type CreatePart3ToolAdaptersInput = {
   pool: Pool | null;
   tcrc: TcrcServicePart3;
@@ -28,7 +36,16 @@ export type CreatePart3ToolAdaptersInput = {
   /** Current turn id for TCRC linkage. */
   turnId: string;
   onToolCall?: (entry: Part3ToolCallLogEntry) => void;
+  /** Phase 10: failed tool executions (no raw row payloads). */
+  onToolFailure?: (payload: Part3ToolFailurePayload) => void | Promise<void>;
 };
+
+async function emitToolFailure(
+  onToolFailure: CreatePart3ToolAdaptersInput["onToolFailure"],
+  payload: Part3ToolFailurePayload,
+): Promise<void> {
+  await onToolFailure?.(payload);
+}
 
 function log(
   onToolCall: CreatePart3ToolAdaptersInput["onToolCall"],
@@ -48,7 +65,7 @@ function mapPgRows(rows: Record<string, unknown>[]): Record<string, unknown>[] {
 export function createPart3ToolAdapters(
   input: CreatePart3ToolAdaptersInput,
 ): AgentToolAdaptersPart3 {
-  const { pool, tcrc, chatSessionId, turnId, onToolCall } = input;
+  const { pool, tcrc, chatSessionId, turnId, onToolCall, onToolFailure } = input;
 
   return {
     async executeSqlReadOnly(args): Promise<SqlReadOnlyToolResult | TcrcScopeError> {
@@ -86,6 +103,12 @@ export function createPart3ToolAdapters(
         }
         const message = error instanceof Error ? error.message : String(error);
         log(onToolCall, "execute_sql_read_only_error", message);
+        await emitToolFailure(onToolFailure, {
+          toolName: "execute_sql_read_only",
+          failureStage: "postgres_execute",
+          errorMessage: message,
+          payloadDigest: { sql_fingerprint: text.slice(0, 500) },
+        });
         return {
           rows: [],
           rowCount: 0,
@@ -100,6 +123,14 @@ export function createPart3ToolAdapters(
     async executeCypherReadOnly(args): Promise<CypherReadOnlyToolResult | TcrcScopeError> {
       if (args.sessionCompanyScope.length === 0) {
         return emptyCompanyScopeErrorPart3();
+      }
+      if (!isGraphBranchEnabled()) {
+        return {
+          records: [],
+          rowCount: 0,
+          elapsedMs: 0,
+          error: "Graph branch disabled (set GRAPH_BRANCH_ENABLED=true to enable Cypher).",
+        };
       }
       const driver = getOptionalNeo4jDriver();
       if (!driver) {
@@ -117,12 +148,19 @@ export function createPart3ToolAdapters(
       });
       try {
         if (!args.query.includes("$scope")) {
+          const err =
+            "Cypher must bind session scope using parameter $scope (list of company UUID strings).";
+          await emitToolFailure(onToolFailure, {
+            toolName: "execute_cypher_read_only",
+            failureStage: "cypher_validate",
+            errorMessage: err,
+            payloadDigest: { query_preview: args.query.slice(0, 500) },
+          });
           return {
             records: [],
             rowCount: 0,
             elapsedMs: Date.now() - started,
-            error:
-              "Cypher must bind session scope using parameter $scope (list of company UUID strings).",
+            error: err,
           };
         }
         const result = await session.run(args.query, {
@@ -142,6 +180,12 @@ export function createPart3ToolAdapters(
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         log(onToolCall, "execute_cypher_read_only_error", message);
+        await emitToolFailure(onToolFailure, {
+          toolName: "execute_cypher_read_only",
+          failureStage: "neo4j_execute",
+          errorMessage: message,
+          payloadDigest: { query_preview: args.query.slice(0, 500) },
+        });
         return {
           records: [],
           rowCount: 0,
