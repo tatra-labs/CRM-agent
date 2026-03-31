@@ -96,7 +96,7 @@ function mergeEntry(
 export function TraceRegistryProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<TraceRegistryEntry[]>([]);
   const [lastEmbeddedTrace, setLastEmbeddedTrace] =
-    useState<TraceEnvelope | null>(readLastEmbeddedFromStorage);
+    useState<TraceEnvelope | null>(null);
   const [remoteSummaries, setRemoteSummaries] = useState<RemoteTraceSummary[]>(
     [],
   );
@@ -140,6 +140,10 @@ export function TraceRegistryProvider({ children }: { children: ReactNode }) {
     } finally {
       setRemoteListLoaded(true);
     }
+  }, []);
+
+  useEffect(() => {
+    setLastEmbeddedTrace(readLastEmbeddedFromStorage());
   }, []);
 
   useEffect(() => {

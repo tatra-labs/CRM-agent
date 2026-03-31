@@ -229,8 +229,8 @@ export async function GET(
         created_at,
         jsonb_build_object(
           'summary_text', summary_text,
-          'turn_start', turn_range_start,
-          'turn_end', turn_range_end
+          'turn_start', turn_index_start,
+          'turn_end', turn_index_end
         ) AS payload
       FROM session_summaries
       WHERE agent_session_id = $1::uuid
@@ -242,7 +242,7 @@ export async function GET(
         jsonb_build_object(
           'fact_text', fact_text,
           'confidence', confidence,
-          'source_turn_id', source_turn_id
+          'source_summary_id', source_summary_id
         ) AS payload
       FROM semantic_memories
       WHERE agent_session_id = $1::uuid
