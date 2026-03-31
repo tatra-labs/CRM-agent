@@ -137,6 +137,8 @@ export function Agent1Tab() {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPayload, setDrawerPayload] = useState<unknown>(null);
+  const [drawerTitle, setDrawerTitle] = useState("Structured data");
+  const [drawerSubtitle, setDrawerSubtitle] = useState("ui_payload from /api/ask");
 
   useEffect(() => {
     const sessionList = readAgent1Sessions();
@@ -368,6 +370,28 @@ export function Agent1Tab() {
                               </>
                             ) : null}
                           </p>
+                          <button
+                            type="button"
+                            className="agent1-tab__viewCachedBtn"
+                            onClick={() => {
+                              setDrawerTitle("Cached result");
+                              setDrawerSubtitle(
+                                tb.tcrcResultId
+                                  ? `TCRC ${tb.tcrcResultId}`
+                                  : `${tb.kind.toUpperCase()} preview`,
+                              );
+                              setDrawerPayload({
+                                kind: tb.kind,
+                                tcrc_result_id: tb.tcrcResultId,
+                                row_count: tb.rowCount,
+                                columns: tb.columns,
+                                rows: tb.rows,
+                              });
+                              setDrawerOpen(true);
+                            }}
+                          >
+                            View full cached result
+                          </button>
                           <div className="agent1-tab__resultTableScroll">
                             <table className="agent1-tab__resultTable">
                               <thead>
@@ -456,6 +480,8 @@ export function Agent1Tab() {
                       type="button"
                       className="agent1-tab__openData"
                       onClick={() => {
+                        setDrawerTitle("Structured data");
+                        setDrawerSubtitle("ui_payload from /api/ask");
                         setDrawerPayload(activeItem.response.ui_payload);
                         setDrawerOpen(true);
                       }}
@@ -503,9 +529,11 @@ export function Agent1Tab() {
         onClose={() => {
           setDrawerOpen(false);
           setDrawerPayload(null);
+          setDrawerTitle("Structured data");
+          setDrawerSubtitle("ui_payload from /api/ask");
         }}
-        title="Structured data"
-        subtitle="ui_payload from /api/ask"
+        title={drawerTitle}
+        subtitle={drawerSubtitle}
       >
         {drawerPayload !== null ? (
           <JsonCollapse data={drawerPayload} label="ui_payload" defaultOpen />

@@ -1375,6 +1375,21 @@ body {
   color: var(--demo-muted);
 }
 
+.agent1-tab__viewCachedBtn {
+  margin: 0 0 0.55rem;
+  padding: 0.32rem 0.62rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--demo-accent);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.agent1-tab__viewCachedBtn:hover {
+  border-color: var(--demo-accent-dim);
+}
+
 .agent1-tab__resultTableScroll {
   overflow-x: auto;
   border: 1px solid var(--demo-border);
