@@ -1,121 +1,245 @@
-# Tatra assessment
+# Tatra
 
-Next.js (App Router) demo UI with same-origin **`/api/*`** route handlers: CRM normalization, ingest + HITL, two agents, graph, and Observation traces. Requirements live in **`doc/problem.md`**; delivery order in **`doc/plan.md`**.
+Tatra is a Next.js (App Router) application that includes:
+- CRM data exploration
+- CSV ingestion + HITL review
+- Two agent systems (stateless and stateful)
+- Graph querying support
+- Deep observation/trace replay for debugging
 
-**API contracts (authoritative for types and routes):** [`doc/backend-design.md`](doc/backend-design.md)
+Core requirements: `doc/problem.md`
+Implementation plans: `doc/plan.md`, `plan/agent_plan.md`, `plan/frontend_plan.md`
+API contract reference: `doc/backend-design.md`
 
 ---
 
-## Prerequisites
+## Overall Implementation
 
-- **Node.js 20+** (22 LTS recommended for CI parity)
-- **npm** (bundled with Node)
+### Architecture at a glance
+
+- **Frontend**: Next.js + React (`/demo/*` tabbed UX)
+- **Backend API**: same-origin route handlers under `app/api/*`
+- **Primary DB**: Postgres (`DATABASE_URL`) for CRM tables, ingest jobs, sessions, and agent persistence
+- **Graph DB**: Neo4j (`NEO4J_*`) for graph queries
+- **LLM**: Anthropic (`ANTHROPIC_API_KEY`) for agent decisions and synthesis
+- **Search**: Tavily (`TAVILY_API_KEY`) for internet_search tool
+- **Optional ops/telemetry**: Upstash Redis + Langfuse
+
+### Agent systems
+
+- **Agent System 1 (Part 2, stateless)**
+  Route: `/demo/agent-1`, API: `POST /api/ask`
+  Flow: clarifier -> SQL/Cypher tools -> synthesis
+  Persists agent session/turn/tool-calls for audit replay; request-scoped TCRC behavior.
+
+- **Agent System 2 (Part 3, stateful)**
+  Route: `/demo/agent-2`, API: `POST /api/chat` (and `POST /api/chat/stream`)
+  Flow: supervisor loop + child agents + memory + referral + TCRC management
+  Persists:
+  - `agent_sessions`, `agent_turns`, `agent_messages`
+  - `tool_calls`
+  - `tool_result_cache_entries` / ops
+  - `referral_cache_entries`
+  - memory tables and observability events
+
+### Observation implementation
+
+Route: `/demo/observation`
+
+Current capabilities:
+- Filter by Agent System 1 / 2
+- Left sidebar session/run navigation
+- Trace metadata + raw trace tree
+- Detailed trajectory timeline (chronological events)
+- Per-event semantic state-change badges and key-level diffs
+- Export trace JSON
+
+Trace APIs:
+- `GET /api/debug/traces`
+- `GET /api/debug/traces/[trace_id]`
+
+These now read from persisted agent/session/tool/step tables (no longer placeholder-only).
 
 ---
 
-## Quick start
+## Run Locally
+
+### Prerequisites
+
+- Node.js 20+ (Node 22 LTS recommended)
+- npm
+- Running Postgres (required for core features)
+- Optional but recommended for full behavior: Anthropic key, Neo4j, Tavily
+
+### Setup
 
 ```bash
 git clone https://github.com/tatra-labs/CRM-agent
 cd CRM-agent
 npm install
-cp .env.example .env   # then edit .env — never commit it
+cp .env.example .env
+```
+
+Then fill `.env` (at minimum for agent features):
+- `DATABASE_URL`
+- `ANTHROPIC_API_KEY`
+- `TAVILY_API_KEY`
+- `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` (for graph)
+- `AGENT_STATEFUL_CHAT=true` (or `AGENT_SYSTEM_2=true`) for Part 3 chat path
+
+### Database bootstrap
+
+```bash
+npm run db:migrate
+```
+
+Optional helpers:
+- `npm run db:init` (destructive reset + migration reapply)
+- `npm run db:clear` (truncate data)
+- `npm run db:dedup` (account dedup workflow)
+
+### Start app
+
+```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) — **`/`** and **`/demo`** redirect to **`/demo/database`**.
+Open: [http://localhost:3000](http://localhost:3000)
+
+### Quality checks
+
+```bash
+npm run lint
+npm run typecheck
+npm run test:ingest
+npm run test:agents
+npm run test:e2e
+```
 
 ---
 
-## Environment variables
+## Run as Deployed Version (Vercel)
 
-| Variable | Exposed to browser? | Purpose |
-|----------|---------------------|---------|
-| **`NEXT_PUBLIC_API_BASE`** | Yes | Optional. Empty = same-origin `/api/*`. Use only for split API hosts. |
-| **`NEXT_PUBLIC_GRAPH_EXPLORER`** | Yes | Set to `true` to enable the Graph tab explorer (stats + template query). |
-| **`NEXT_PUBLIC_APP_URL`** | Yes | Public site URL (links, callbacks). |
-| **`ANTHROPIC_API_KEY`**, **`DATABASE_URL`**, **`SUPABASE_*`**, **`NEO4J_*`**, **`UPSTASH_*`**, **`LANGFUSE_*`**, **`CRON_SECRET`**, etc. | **No** | Server / API routes only — set in Vercel **without** `NEXT_PUBLIC_`. |
+### 1) Create/Link project
 
-**Rule:** Never put secrets or database credentials in **`NEXT_PUBLIC_*`** — those values are embedded in client bundles.
+- Import this Git repo in Vercel as a Next.js project.
+- Build command: default (`next build`)
+- Output: default (`.next`)
 
-Full template with comments: **`.env.example`**.
+### 2) Configure environment variables
+
+Copy server-side keys from `.env.example` into Vercel Project Settings:
+- `DATABASE_URL`
+- `ANTHROPIC_API_KEY`
+- `TAVILY_API_KEY`
+- `NEO4J_*`
+- `UPSTASH_*` (if using worker locks)
+- `LANGFUSE_*` (if using Langfuse)
+- `CRON_SECRET`
+- feature flags (`AGENT_STATEFUL_CHAT`, `AGENT_SYSTEM_2`, etc.)
+
+Set browser-safe vars as needed:
+- `NEXT_PUBLIC_APP_URL` = deployed URL
+- `NEXT_PUBLIC_API_BASE` (only if API is split to another host; default same-origin)
+- `NEXT_PUBLIC_GRAPH_EXPLORER`
+
+### 3) Apply DB migrations for target environment
+
+Run migration workflow against the production DB before smoke tests:
+
+```bash
+npm run db:migrate
+```
+
+### 4) Deploy + verify
+
+Smoke-test:
+- `/demo/database`
+- `/demo/ingestion`
+- `/demo/agent-1`
+- `/demo/agent-2`
+- `/demo/observation`
+
+Also verify cron endpoints in `vercel.json`:
+- `/api/internal/jobs/ingest` (every 2 min)
+- `/api/internal/jobs/ingest-cleanup` (hourly)
+
+### 5) Recommended pre-push gate
+
+```bash
+npm run ci
+```
 
 ---
 
-## npm scripts
+## Key Scripts
 
 | Command | Purpose |
-|---------|---------|
-| `npm run dev` | Dev server (Turbopack), default port **3000** |
-| `npm run build` | Production build (`next build`) |
-| `npm run start` | Serve production build after `build` |
-| `npm run lint` | ESLint (`next lint`) |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run ci` | Lint + typecheck + production build |
-| `npm run test:e2e` | Playwright E2E (starts Next on **3050**; see `playwright.config.ts`) |
-| `npm run test:e2e:ui` | Playwright UI mode |
-| `npm run test:e2e:install` | Install Playwright Chromium once |
+|---|---|
+| `npm run dev` | Start dev server |
+| `npm run build` | Production build |
+| `npm run start` | Serve built app |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript check |
+| `npm run test:ingest` | Ingest unit/integration tests |
+| `npm run test:agents` | Agent system tests |
+| `npm run test:e2e` | Playwright E2E |
+| `npm run db:migrate` | Apply DB migrations |
 
 ---
 
-## Documentation map
+## Further Improvement Points
 
-| Doc | Contents |
-|-----|----------|
-| [**`doc/backend-design.md`**](doc/backend-design.md) | HTTP API catalog, JSON shapes, status codes |
-| **`doc/frontend-design.md`** | Tabs, routes, Observation UX |
-| **`doc/agent-design.md`** | Agents, digests, LangGraph |
-| **`doc/design.md`** | Data model, Neo4j, normalization |
-| **`plan/frontend_plan.md`** | Frontend phases 0–13, checklist |
+### Observability
 
----
+- Add queryable filters in debug API: by date range, status, tool, agent name, error-only.
+- Add server-side pagination/cursoring for large trace sets.
+- Add step-level “time spent by phase/agent/tool” charts.
+- Add redaction layer for sensitive tool payload fields before persistence/export.
+- Add explicit prompt hash/version lineage table for reproducibility audits.
 
-## Tab routes
+### Agent quality and safety
 
-| Route | Tab |
-|-------|-----|
-| `/demo/database` | Accounts table, CSV export |
-| `/demo/ingestion` | CSV upload, job poll, HITL review |
-| `/demo/agent-1` | Ask (Part 2) |
-| `/demo/agent-2` | Chat (Part 3) |
-| `/demo/architecture` | Static architecture recap |
-| `/demo/graph` | Graph principles + optional explorer |
-| `/demo/observation` | Trace tree, filters, export |
-| `/demo/docs` | Index of repo doc paths |
+- Add deterministic replay mode with captured prompts + tool stubs.
+- Add stricter policy validators on supervisor decisions before execution.
+- Expand referral ranking with hybrid semantic scoring and confidence calibration.
+- Add per-tool rate limits and backoff telemetry.
 
-The shell loads **`GET /api/companies`** and persists **accessible companies** (session scope for ask/chat and accounts). The browser does **not** send `Authorization` for assessment flows; optional **`TATRA_API_KEY`** and **`session_company_scope`** validation are **server-side** (`doc/backend-design.md` §2.1).
+### Performance and scale
 
----
+- Batch query reads in debug routes to reduce N+1 patterns.
+- Add DB indexes for high-volume observation queries (trace_id extraction, turn/session scans).
+- Add caching for trace list endpoint with short TTL.
 
-## Testing & QA
+### Product/UX
 
-- **Automated:** `npm run test:e2e` — mocks `GET /api/companies` and `GET /api/accounts` in-browser. Details: **`e2e/README.md`**.
-- **Manual:** Same file includes a **6-step** checklist aligned with the backend (accounts → ingest → agents → observation → graph).
+- Add timeline grouping toggles (by agent, by step, by tool).
+- Add “diff only” mode and shareable deep links to specific event IDs.
+- Add compact/verbose view presets for operators vs engineers.
 
----
+### Delivery/operations
 
-## Deployment (Vercel)
-
-1. **Import** the Git repository; framework **Next.js** (default `npm run build`, output `.next`).
-2. **Environment variables:** add server keys from **`.env.example`** in the Vercel project dashboard. Mirror **Preview** vs **Production** as needed.
-3. Set **`NEXT_PUBLIC_APP_URL`** to the deployed URL when you rely on absolute links.
-4. Run **`npm run ci`** locally before pushing; CI runs lint, typecheck, build, and E2E (see **`.github/workflows/ci.yml`**).
+- Add CI stage for smoke-calling debug trace APIs against seeded fixtures.
+- Add migration compatibility checks for preview/prod drift.
+- Add SLO dashboards (latency/error rates per route and per agent system).
 
 ---
 
-## Implementation status
+## Documentation Map
 
-Phases **0–12** are implemented per **`plan/frontend_plan.md`** (types, tabs, Observation, polish, Playwright). **Phase 13** is this README + deploy notes + CI.
+| Doc | Purpose |
+|---|---|
+| `doc/backend-design.md` | API contracts + route behavior |
+| `doc/frontend-design.md` | Tab architecture + UX patterns |
+| `doc/agent-design.md` | Agent design reference |
+| `plan/agent_plan.md` | Agent implementation phases/status |
+| `plan/frontend_plan.md` | Frontend implementation phases/status |
+| `e2e/README.md` | E2E strategy and manual QA checklist |
 
 ---
 
-## Keeping this README in sync
+## Notes
 
-Update this file when you change:
-
-- **`package.json` scripts**
-- **Required env vars** (keep **`.env.example`** in lockstep)
-- **Ports**, base URLs, or deployment assumptions
-- **Major feature completion** (one line in “Implementation status” is enough)
-
-Optional: add **tab screenshots** under `public/` for onboarding and link them in the table above.
+- Never commit `.env`.
+- Never expose secrets through `NEXT_PUBLIC_*`.
+- Keep this README, `.env.example`, and `package.json` scripts in sync when behavior changes.
