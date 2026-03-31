@@ -2,8 +2,10 @@ import type { Pool } from "pg";
 import neo4j from "neo4j-driver";
 
 import { isGraphBranchEnabled } from "@/lib/env";
+import type { ToolAuditPayload } from "@/lib/server/agent-tool-audit";
 import { getNeo4jDatabaseName, getOptionalNeo4jDriver } from "@/lib/server/neo4j";
 import { tavilySearch } from "@/lib/server/tavily";
+import type { CompanyId } from "@/lib/types/api";
 import type { TcrcAddPayload, TcrcResultId } from "@/lib/server/agent-part3/types";
 import { buildScopedSqlQuery } from "@/lib/server/agent-part3/sql-scope";
 import type { TcrcServicePart3 } from "@/lib/server/agent-part3/tcrc-service";
@@ -38,6 +40,10 @@ export type CreatePart3ToolAdaptersInput = {
   onToolCall?: (entry: Part3ToolCallLogEntry) => void;
   /** Phase 10: failed tool executions (no raw row payloads). */
   onToolFailure?: (payload: Part3ToolFailurePayload) => void | Promise<void>;
+  /** Persist `tool_calls` rows (same transaction as `runChatPart3` when wired). */
+  onToolAudit?: (payload: ToolAuditPayload) => void | Promise<void>;
+  /** Session scope for `internet_search` audit rows. */
+  sessionCompanyScopeForAudit?: CompanyId[];
 };
 
 async function emitToolFailure(
@@ -45,6 +51,13 @@ async function emitToolFailure(
   payload: Part3ToolFailurePayload,
 ): Promise<void> {
   await onToolFailure?.(payload);
+}
+
+async function auditTool(
+  fn: CreatePart3ToolAdaptersInput["onToolAudit"],
+  payload: ToolAuditPayload,
+): Promise<void> {
+  await fn?.(payload);
 }
 
 function log(
@@ -65,7 +78,15 @@ function mapPgRows(rows: Record<string, unknown>[]): Record<string, unknown>[] {
 export function createPart3ToolAdapters(
   input: CreatePart3ToolAdaptersInput,
 ): AgentToolAdaptersPart3 {
-  const { pool, tcrc, chatSessionId, turnId, onToolCall, onToolFailure } = input;
+  const {
+    pool,
+    tcrc,
+    onToolCall,
+    onToolFailure,
+    onToolAudit,
+    sessionCompanyScopeForAudit,
+  } = input;
+  const internetScope = sessionCompanyScopeForAudit ?? [];
 
   return {
     async executeSqlReadOnly(args): Promise<SqlReadOnlyToolResult | TcrcScopeError> {
@@ -73,6 +94,15 @@ export function createPart3ToolAdapters(
         return emptyCompanyScopeErrorPart3();
       }
       if (!pool) {
+        const elapsedMs = 0;
+        await auditTool(onToolAudit, {
+          toolName: "execute_sql_read_only",
+          toolInput: { query: args.query, timeoutMs: args.timeoutMs, rowLimit: args.rowLimit },
+          status: "error",
+          durationMs: elapsedMs,
+          error: { message: "Database not configured" },
+          sessionCompanyScope: args.sessionCompanyScope,
+        });
         return {
           rows: [],
           rowCount: 0,
@@ -94,6 +124,15 @@ export function createPart3ToolAdapters(
         const rows = mapped.slice(0, args.rowLimit);
         const elapsedMs = Date.now() - started;
         log(onToolCall, "execute_sql_read_only", `rows=${rowCount} elapsedMs=${elapsedMs}`);
+        await auditTool(onToolAudit, {
+          toolName: "execute_sql_read_only",
+          toolInput: { query: args.query, timeoutMs: args.timeoutMs, rowLimit: args.rowLimit },
+          toolOutputRaw: { row_count: rowCount, preview_row_count: rows.length },
+          toolOutputSummary: { row_count: rowCount, elapsed_ms: elapsedMs },
+          status: "ok",
+          durationMs: elapsedMs,
+          sessionCompanyScope: args.sessionCompanyScope,
+        });
         return { rows, rowCount, elapsedMs };
       } catch (error) {
         try {
@@ -103,6 +142,15 @@ export function createPart3ToolAdapters(
         }
         const message = error instanceof Error ? error.message : String(error);
         log(onToolCall, "execute_sql_read_only_error", message);
+        const elapsedMs = Date.now() - started;
+        await auditTool(onToolAudit, {
+          toolName: "execute_sql_read_only",
+          toolInput: { query: args.query, timeoutMs: args.timeoutMs, rowLimit: args.rowLimit },
+          status: "error",
+          durationMs: elapsedMs,
+          error: { message },
+          sessionCompanyScope: args.sessionCompanyScope,
+        });
         await emitToolFailure(onToolFailure, {
           toolName: "execute_sql_read_only",
           failureStage: "postgres_execute",
@@ -112,7 +160,7 @@ export function createPart3ToolAdapters(
         return {
           rows: [],
           rowCount: 0,
-          elapsedMs: Date.now() - started,
+          elapsedMs,
           error: message,
         };
       } finally {
@@ -125,6 +173,14 @@ export function createPart3ToolAdapters(
         return emptyCompanyScopeErrorPart3();
       }
       if (!isGraphBranchEnabled()) {
+        await auditTool(onToolAudit, {
+          toolName: "execute_cypher_read_only",
+          toolInput: { query: args.query.slice(0, 500), timeoutMs: args.timeoutMs },
+          status: "error",
+          durationMs: 0,
+          error: { message: "Graph branch disabled" },
+          sessionCompanyScope: args.sessionCompanyScope,
+        });
         return {
           records: [],
           rowCount: 0,
@@ -134,6 +190,14 @@ export function createPart3ToolAdapters(
       }
       const driver = getOptionalNeo4jDriver();
       if (!driver) {
+        await auditTool(onToolAudit, {
+          toolName: "execute_cypher_read_only",
+          toolInput: { query: args.query.slice(0, 500), timeoutMs: args.timeoutMs },
+          status: "error",
+          durationMs: 0,
+          error: { message: "Neo4j not configured" },
+          sessionCompanyScope: args.sessionCompanyScope,
+        });
         return {
           records: [],
           rowCount: 0,
@@ -148,8 +212,17 @@ export function createPart3ToolAdapters(
       });
       try {
         if (!args.query.includes("$scope")) {
+          const elapsedMs = Date.now() - started;
           const err =
             "Cypher must bind session scope using parameter $scope (list of company UUID strings).";
+          await auditTool(onToolAudit, {
+            toolName: "execute_cypher_read_only",
+            toolInput: { query: args.query.slice(0, 500), timeoutMs: args.timeoutMs },
+            status: "error",
+            durationMs: elapsedMs,
+            error: { message: err },
+            sessionCompanyScope: args.sessionCompanyScope,
+          });
           await emitToolFailure(onToolFailure, {
             toolName: "execute_cypher_read_only",
             failureStage: "cypher_validate",
@@ -159,7 +232,7 @@ export function createPart3ToolAdapters(
           return {
             records: [],
             rowCount: 0,
-            elapsedMs: Date.now() - started,
+            elapsedMs,
             error: err,
           };
         }
@@ -176,10 +249,28 @@ export function createPart3ToolAdapters(
         const rowCount = result.records.length;
         const elapsedMs = Date.now() - started;
         log(onToolCall, "execute_cypher_read_only", `rows=${rowCount} elapsedMs=${elapsedMs}`);
+        await auditTool(onToolAudit, {
+          toolName: "execute_cypher_read_only",
+          toolInput: { query: args.query.slice(0, 500), timeoutMs: args.timeoutMs },
+          toolOutputRaw: { row_count: rowCount },
+          toolOutputSummary: { row_count: rowCount, elapsed_ms: elapsedMs },
+          status: "ok",
+          durationMs: elapsedMs,
+          sessionCompanyScope: args.sessionCompanyScope,
+        });
         return { records, rowCount, elapsedMs };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         log(onToolCall, "execute_cypher_read_only_error", message);
+        const elapsedMs = Date.now() - started;
+        await auditTool(onToolAudit, {
+          toolName: "execute_cypher_read_only",
+          toolInput: { query: args.query.slice(0, 500) },
+          status: "error",
+          durationMs: elapsedMs,
+          error: { message },
+          sessionCompanyScope: args.sessionCompanyScope,
+        });
         await emitToolFailure(onToolFailure, {
           toolName: "execute_cypher_read_only",
           failureStage: "neo4j_execute",
@@ -189,7 +280,7 @@ export function createPart3ToolAdapters(
         return {
           records: [],
           rowCount: 0,
-          elapsedMs: Date.now() - started,
+          elapsedMs,
           error: message,
         };
       } finally {
@@ -198,15 +289,27 @@ export function createPart3ToolAdapters(
     },
 
     async internetSearch(args) {
+      const started = Date.now();
       const r = await tavilySearch({
         query: args.query,
         maxResults: args.budget.maxResults,
       });
+      const elapsedMs = Date.now() - started;
       log(onToolCall, "internet_search", args.query);
+      await auditTool(onToolAudit, {
+        toolName: "internet_search",
+        toolInput: { query: args.query, budget: args.budget },
+        toolOutputRaw: { snippet_count: r.snippets.length },
+        toolOutputSummary: { snippet_count: r.snippets.length, elapsed_ms: elapsedMs },
+        status: "ok",
+        durationMs: elapsedMs,
+        sessionCompanyScope: internetScope,
+      });
       return r;
     },
 
     async tcrcAdd(payload: TcrcAddPayload): Promise<{ resultId: TcrcResultId }> {
+      const started = Date.now();
       const id = await tcrc.addToolResult({
         turnId: payload.turn_id,
         sourceToolCallId: payload.source_tool_call_id,
@@ -215,7 +318,17 @@ export function createPart3ToolAdapters(
         summary: payload.summary,
         scopeCompanyIds: payload.scope_company_ids,
       });
+      const elapsedMs = Date.now() - started;
       log(onToolCall, "tcrc_add", id);
+      await auditTool(onToolAudit, {
+        toolName: "tcrc_add",
+        toolInput: { turn_id: payload.turn_id, result_type: "tool_result" },
+        toolOutputRaw: { result_id: id },
+        toolOutputSummary: payload.summary,
+        status: "ok",
+        durationMs: elapsedMs,
+        sessionCompanyScope: payload.scope_company_ids,
+      });
       return { resultId: id };
     },
 

@@ -5,16 +5,9 @@ import {
   getCachedChatResponse,
   setCachedChatResponse,
 } from "@/lib/server/chat-idempotency";
-import {
-  getChatSessionScope,
-  insertChatSession,
-} from "@/lib/server/chat-sessions-repository";
 import { jsonError } from "@/lib/server/errors";
 import { getPool } from "@/lib/server/db";
-import {
-  normalizeSessionCompanyScope,
-  scopeArraysEqual,
-} from "@/lib/server/session-scope";
+import { resolveFrozenChatSessionScope } from "@/lib/server/chat-session-scope";
 import { buildPlaceholderTrace } from "@/lib/server/trace-stub";
 import { elapsedMsSince } from "@/lib/server/timing";
 import { runChatPart3 } from "@/lib/server/agent-part3/run-chat-part3";
@@ -58,48 +51,14 @@ export async function POST(request: Request) {
   const client = await pool.connect();
   let frozenScope: string[];
   try {
-    const normalizedRequest =
-      scopeFromBody !== undefined
-        ? await normalizeSessionCompanyScope(client, scopeFromBody)
-        : null;
-
-    let stored = await getChatSessionScope(client, sessionId);
-
-    if (stored === null) {
-      const toStore =
-        normalizedRequest !== null
-          ? normalizedRequest
-          : await normalizeSessionCompanyScope(client, []);
-      const ins = await insertChatSession(client, sessionId, toStore);
-      if (ins === "already_exists") {
-        stored = await getChatSessionScope(client, sessionId);
-        if (
-          stored !== null &&
-          normalizedRequest !== null &&
-          !scopeArraysEqual(stored, normalizedRequest)
-        ) {
-          return jsonError(
-            409,
-            "SCOPE_MISMATCH",
-            "session_company_scope does not match the frozen scope for this session",
-          );
-        }
-        frozenScope = stored ?? toStore;
-      } else {
-        frozenScope = toStore;
-      }
-    } else {
-      if (normalizedRequest !== null) {
-        if (!scopeArraysEqual(stored, normalizedRequest)) {
-          return jsonError(
-            409,
-            "SCOPE_MISMATCH",
-            "session_company_scope must match the value stored for this session",
-          );
-        }
-      }
-      frozenScope = stored;
+    const scopeRes = await resolveFrozenChatSessionScope(client, {
+      sessionId,
+      scopeFromBody,
+    });
+    if (!scopeRes.ok) {
+      return jsonError(scopeRes.status, scopeRes.code, scopeRes.message);
     }
+    frozenScope = scopeRes.frozenScope;
 
     if (
       idempotencyKey &&

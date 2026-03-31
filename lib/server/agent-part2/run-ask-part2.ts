@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 
+import {
+  createAgentSession,
+  insertTurn,
+  recordToolCall,
+  withTransaction,
+} from "@/lib/server/agent-persistence-core";
 import { getPool } from "@/lib/server/db";
 import { isAnthropicApiKeyConfigured } from "@/lib/env";
 import type { AskResponse } from "@/lib/types/api";
@@ -122,10 +128,66 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
   const toolLog: Part2ToolCallLogEntry[] = [];
   const tcrc = new TcrcServicePart2();
   const pool = getPool();
+
+  let auditAgentSessionId: string | null = null;
+  let auditTurnId: string | null = null;
+  if (pool) {
+    const conn = await pool.connect();
+    try {
+      await withTransaction(conn, async (tx) => {
+        const sess = await createAgentSession(tx, {
+          systemType: "stateless_v1",
+          sessionCompanyScope: input.sessionCompanyScope,
+          metadata: {
+            trace_id: traceId,
+            request_id: requestId,
+            source: "part2_ask",
+          },
+        });
+        const turn = await insertTurn(tx, {
+          agentSessionId: sess.id,
+          turnIndex: 0,
+          userMessage: input.question,
+          userMessageTs: new Date(),
+        });
+        auditAgentSessionId = sess.id;
+        auditTurnId = turn.id;
+      });
+    } finally {
+      conn.release();
+    }
+  }
+
+  const effectiveTurnId = auditTurnId ?? turnId;
+
   const tools = createPart2ToolAdapters({
     pool,
     tcrc,
     onToolCall: (e) => toolLog.push(e),
+    sessionCompanyScopeForAudit: input.sessionCompanyScope,
+    onToolAudit:
+      pool && auditAgentSessionId && auditTurnId
+        ? async (p) => {
+            const c = await pool.connect();
+            try {
+              await recordToolCall(c, {
+                agentSessionId: auditAgentSessionId!,
+                turnId: auditTurnId!,
+                toolName: p.toolName,
+                toolInput: p.toolInput,
+                toolOutputRaw: p.toolOutputRaw,
+                toolOutputSummary: p.toolOutputSummary,
+                status: p.status,
+                durationMs: p.durationMs,
+                error: p.error,
+                sessionCompanyScope: p.sessionCompanyScope,
+                ts: new Date(),
+              });
+            } finally {
+              c.release();
+            }
+          }
+        : undefined,
   });
   const client = new AnthropicClientPart2();
 
@@ -133,7 +195,7 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
     systemType: "stateless_v1",
     requestId,
     sessionId,
-    turnId,
+    turnId: effectiveTurnId,
     nowTs: new Date().toISOString(),
     sessionCompanyScope: input.sessionCompanyScope,
     userQuery: {

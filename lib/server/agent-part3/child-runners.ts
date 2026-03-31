@@ -1,3 +1,5 @@
+import type { PoolClient } from "pg";
+
 import type { AnthropicClientPart3 } from "@/lib/server/agent-part3/llm/anthropic-client";
 import { runClarifierAgentPart3 } from "@/lib/server/agent-part3/agents/clarifier";
 import { runCypherAgentPart3 } from "@/lib/server/agent-part3/agents/cypher";
@@ -20,6 +22,11 @@ export function createPart3ChildRunners(input: {
   maxClarifierWebSearches?: number;
   sqlTimeoutMs?: number;
   rowLimit?: number;
+  referralContext?: {
+    tx: PoolClient;
+    agentSessionId: string;
+    turnId: string;
+  };
 }): SupervisorChildDepsPart3 {
   const {
     client,
@@ -29,7 +36,17 @@ export function createPart3ChildRunners(input: {
     maxClarifierWebSearches = 6,
     sqlTimeoutMs = DEFAULT_SQL_TIMEOUT_MS,
     rowLimit = DEFAULT_ROW_LIMIT,
+    referralContext,
   } = input;
+
+  const referralCtx = referralContext
+    ? {
+        tcrc,
+        tx: referralContext.tx,
+        agentSessionId: referralContext.agentSessionId,
+        turnId: referralContext.turnId,
+      }
+    : undefined;
 
   return {
     runClarifier: (state) =>
@@ -58,7 +75,7 @@ export function createPart3ChildRunners(input: {
         rowLimit,
         correlationId,
       }),
-    runReferral: (state) => runReferralAgentPart3(state),
+    runReferral: (state) => runReferralAgentPart3(state, referralCtx),
     runTcrcManagement: (state) =>
       runTcrcManagementAgentPart3({ state, client, tcrc, correlationId }),
   };

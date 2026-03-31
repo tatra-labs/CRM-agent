@@ -21,6 +21,7 @@ import {
   getLastUserMessageTsForAgentSession,
   getMaxTurnIndexForAgentSession,
   insertTurn,
+  recordToolCall,
   updateAgentTurnCompletion,
   withTransaction,
 } from "@/lib/server/agent-part3/repositories/agent-repository";
@@ -192,7 +193,23 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
       tcrc,
       chatSessionId: input.chatSessionId,
       turnId: turnRow.id,
+      sessionCompanyScopeForAudit: input.sessionCompanyScope,
       onToolCall: (e) => toolLog.push(e),
+      onToolAudit: async (p) => {
+        await recordToolCall(tx, {
+          agentSessionId: agentSession.id,
+          turnId: turnRow.id,
+          toolName: p.toolName,
+          toolInput: p.toolInput,
+          toolOutputRaw: p.toolOutputRaw,
+          toolOutputSummary: p.toolOutputSummary,
+          status: p.status,
+          durationMs: p.durationMs,
+          error: p.error,
+          sessionCompanyScope: p.sessionCompanyScope,
+          ts: new Date(),
+        });
+      },
       onToolFailure: async (p) => {
         await insertAgentToolDeadLetter(tx, {
           agentSessionId: agentSession.id,
@@ -212,6 +229,11 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
       tools,
       tcrc,
       correlationId: requestId,
+      referralContext: {
+        tx,
+        agentSessionId: agentSession.id,
+        turnId: turnRow.id,
+      },
     });
 
     state = await runSupervisorTurnPart3(state, {
