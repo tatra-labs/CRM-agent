@@ -14,6 +14,7 @@ type TimelineItem = {
   title: string;
   subtitle?: string;
   payload: unknown;
+  stateSnapshot?: Record<string, unknown> | null;
 };
 
 function toArray(v: unknown): unknown[] {
@@ -38,6 +39,47 @@ function summarizeEventKind(v: unknown): string {
     : typeof o.kind === "string"
       ? o.kind
       : "event";
+}
+
+function asObject(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  return v as Record<string, unknown>;
+}
+
+function stableJson(v: unknown): string {
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return "";
+  }
+}
+
+function stateDiff(
+  prev: Record<string, unknown> | null,
+  next: Record<string, unknown> | null,
+): Array<{ key: string; before: unknown; after: unknown }> {
+  if (!next) return [];
+  const interestingKeys = [
+    "activeStep",
+    "stopReason",
+    "clarifiedIntent",
+    "tcrc",
+    "referralCache",
+    "recentTurns",
+    "sessionSummary",
+    "semanticMemoryHits",
+    "proceduralMemoryId",
+    "plan",
+  ];
+  const out: Array<{ key: string; before: unknown; after: unknown }> = [];
+  for (const k of interestingKeys) {
+    const b = prev?.[k];
+    const a = next[k];
+    if (stableJson(b) !== stableJson(a)) {
+      out.push({ key: k, before: b, after: a });
+    }
+  }
+  return out;
 }
 
 export function ObservationTrajectoryTimeline({ detail }: Props) {
@@ -67,6 +109,7 @@ export function ObservationTrajectoryTimeline({ detail }: Props) {
             ? `prompt=${o.prompt_version}`
             : undefined,
         payload: e,
+        stateSnapshot: asObject(asObject(o.detail)?.state ?? null),
       });
     }
     for (const t of toolCalls) {
@@ -126,6 +169,7 @@ export function ObservationTrajectoryTimeline({ detail }: Props) {
         title: `Runtime phase · ${String(o.phase ?? "phase")}`,
         subtitle: typeof o.child === "string" ? `child=${o.child}` : undefined,
         payload: e,
+        stateSnapshot: asObject(o.state ?? null),
       });
     }
 
@@ -143,22 +187,52 @@ export function ObservationTrajectoryTimeline({ detail }: Props) {
         <p className="obs-trajectory__empty">No detailed trajectory rows available.</p>
       ) : (
         <ol className="obs-trajectory__list">
-          {items.map((item, idx) => (
-            <li key={`${item.ts}-${idx}`} className="obs-trajectory__item">
-              <div className="obs-trajectory__meta">
-                <span className="obs-trajectory__ts">{item.ts}</span>
-                <span className="obs-trajectory__name">{item.title}</span>
-                {item.subtitle ? (
-                  <span className="obs-trajectory__sub">{item.subtitle}</span>
+          {items.map((item, idx) => {
+            const prevWithState = [...items]
+              .slice(0, idx)
+              .reverse()
+              .find((x) => x.stateSnapshot);
+            const diffs = stateDiff(
+              prevWithState?.stateSnapshot ?? null,
+              item.stateSnapshot ?? null,
+            );
+            return (
+              <li key={`${item.ts}-${idx}`} className="obs-trajectory__item">
+                <div className="obs-trajectory__meta">
+                  <span className="obs-trajectory__ts">{item.ts}</span>
+                  <span className="obs-trajectory__name">{item.title}</span>
+                  {item.subtitle ? (
+                    <span className="obs-trajectory__sub">{item.subtitle}</span>
+                  ) : null}
+                </div>
+                {diffs.length > 0 ? (
+                  <div className="obs-trajectory__diff">
+                    <div className="obs-trajectory__diffTitle">
+                      State changes ({diffs.length})
+                    </div>
+                    <ul className="obs-trajectory__diffList">
+                      {diffs.slice(0, 8).map((d) => (
+                        <li key={d.key} className="obs-trajectory__diffItem">
+                          <span className="obs-trajectory__diffKey">{d.key}</span>
+                          <span className="obs-trajectory__diffArrow">changed</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <JsonCollapse
+                      data={diffs}
+                      label={`state_diff_${idx}`}
+                      defaultOpen={false}
+                    />
+                  </div>
                 ) : null}
-              </div>
-              <JsonCollapse
-                data={item.payload}
-                label={`event_${idx}`}
-                defaultOpen={idx < 3}
-              />
-            </li>
-          ))}
+                <JsonCollapse
+                  data={item.payload}
+                  label={`event_${idx}`}
+                  defaultOpen={idx < 3}
+                />
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>
