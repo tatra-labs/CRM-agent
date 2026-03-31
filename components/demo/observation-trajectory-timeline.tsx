@@ -94,83 +94,110 @@ function semanticDiffSummaries(
   prev: Record<string, unknown> | null,
   next: Record<string, unknown> | null,
   diffs: Array<{ key: string; before: unknown; after: unknown }>,
-): string[] {
+): Array<{ text: string; tone: "progress" | "warn" | "error" | "info" }> {
   if (!next) return [];
-  const out: string[] = [];
+  const out: Array<{ text: string; tone: "progress" | "warn" | "error" | "info" }> = [];
 
   const prevTcrc = len(prev?.tcrc);
   const nextTcrc = len(next.tcrc);
   if (prevTcrc !== nextTcrc) {
     const delta = nextTcrc - prevTcrc;
-    out.push(`TCRC ${delta > 0 ? `+${delta}` : delta} (${nextTcrc} total)`);
+    out.push({
+      text: `TCRC ${delta > 0 ? `+${delta}` : delta} (${nextTcrc} total)`,
+      tone: delta > 0 ? "progress" : "warn",
+    });
   }
 
   const prevTurns = len(prev?.recentTurns);
   const nextTurns = len(next.recentTurns);
   if (prevTurns !== nextTurns) {
-    out.push(`Recent turn summaries ${prevTurns} -> ${nextTurns}`);
+    out.push({
+      text: `Recent turn summaries ${prevTurns} -> ${nextTurns}`,
+      tone: "info",
+    });
   }
 
   const prevFacts = len(prev?.semanticMemoryHits);
   const nextFacts = len(next.semanticMemoryHits);
   if (prevFacts !== nextFacts) {
-    out.push(`Semantic memory hits ${prevFacts} -> ${nextFacts}`);
+    out.push({
+      text: `Semantic memory hits ${prevFacts} -> ${nextFacts}`,
+      tone: nextFacts >= prevFacts ? "progress" : "warn",
+    });
   }
 
   const prevReferral = asObject(prev?.referralCache ?? null);
   const nextReferral = asObject(next.referralCache ?? null);
   if (!prevReferral && nextReferral) {
-    out.push(
-      `Referral resolved -> ${String(nextReferral.referent_id ?? "unknown referent")}`,
-    );
+    out.push({
+      text: `Referral resolved -> ${String(nextReferral.referent_id ?? "unknown referent")}`,
+      tone: "progress",
+    });
   } else if (prevReferral && !nextReferral) {
-    out.push("Referral cache cleared");
+    out.push({ text: "Referral cache cleared", tone: "warn" });
   } else if (
     prevReferral &&
     nextReferral &&
     stableJson(prevReferral) !== stableJson(nextReferral)
   ) {
-    out.push(
-      `Referral updated: ${String(prevReferral.referent_id ?? "?")} -> ${String(nextReferral.referent_id ?? "?")}`,
-    );
+    out.push({
+      text: `Referral updated: ${String(prevReferral.referent_id ?? "?")} -> ${String(nextReferral.referent_id ?? "?")}`,
+      tone: "info",
+    });
   }
 
   const prevStop = typeof prev?.stopReason === "string" ? prev.stopReason : null;
   const nextStop = typeof next.stopReason === "string" ? next.stopReason : null;
   if (prevStop !== nextStop) {
-    out.push(`Stop reason ${prevStop ?? "none"} -> ${nextStop ?? "none"}`);
+    const tone =
+      nextStop === "finalize" || nextStop === "stop"
+        ? "progress"
+        : nextStop === "ask_user"
+          ? "warn"
+          : nextStop === "max_steps"
+            ? "error"
+            : "info";
+    out.push({
+      text: `Stop reason ${prevStop ?? "none"} -> ${nextStop ?? "none"}`,
+      tone,
+    });
   }
 
   const prevStep = typeof prev?.activeStep === "string" ? prev.activeStep : null;
   const nextStep = typeof next.activeStep === "string" ? next.activeStep : null;
   if (prevStep !== nextStep) {
-    out.push(`Active step ${prevStep ?? "none"} -> ${nextStep ?? "none"}`);
+    out.push({
+      text: `Active step ${prevStep ?? "none"} -> ${nextStep ?? "none"}`,
+      tone: "info",
+    });
   }
 
   const prevPlan = asObject(prev?.plan ?? null);
   const nextPlan = asObject(next.plan ?? null);
   if (!prevPlan && nextPlan) {
-    out.push("Plan initialized");
+    out.push({ text: "Plan initialized", tone: "progress" });
   } else if (prevPlan && nextPlan) {
     const prevOutline = asArray(prevPlan.final_response_outline);
     const nextOutline = asArray(nextPlan.final_response_outline);
     if (prevOutline.length !== nextOutline.length) {
-      out.push(
-        `Final response outline ${prevOutline.length} -> ${nextOutline.length} bullets`,
-      );
+      out.push({
+        text: `Final response outline ${prevOutline.length} -> ${nextOutline.length} bullets`,
+        tone: nextOutline.length >= prevOutline.length ? "progress" : "warn",
+      });
     }
     const prevMissing = asArray(prevPlan.missing_information);
     const nextMissing = asArray(nextPlan.missing_information);
     if (prevMissing.length !== nextMissing.length) {
-      out.push(
-        `Missing-information list ${prevMissing.length} -> ${nextMissing.length}`,
-      );
+      out.push({
+        text: `Missing-information list ${prevMissing.length} -> ${nextMissing.length}`,
+        tone: nextMissing.length < prevMissing.length ? "progress" : "warn",
+      });
     }
   }
 
   // fallback if key-changed but no semantic summary was inferred
   if (out.length === 0 && diffs.length > 0) {
-    out.push(`${diffs.length} state fields changed`);
+    out.push({ text: `${diffs.length} state fields changed`, tone: "info" });
   }
   return out;
 }
@@ -311,8 +338,14 @@ export function ObservationTrajectoryTimeline({ detail }: Props) {
                     {semantic.length > 0 ? (
                       <ul className="obs-trajectory__semanticList">
                         {semantic.map((s, si) => (
-                          <li key={`${idx}-sem-${si}`} className="obs-trajectory__semanticItem">
-                            {s}
+                          <li
+                            key={`${idx}-sem-${si}`}
+                            className={`obs-trajectory__semanticItem obs-trajectory__semanticItem--${s.tone}`}
+                          >
+                            <span className="obs-trajectory__semanticBadge">
+                              {s.tone}
+                            </span>{" "}
+                            {s.text}
                           </li>
                         ))}
                       </ul>

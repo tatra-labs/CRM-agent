@@ -793,6 +793,40 @@ body {
   color: var(--demo-text);
 }
 
+.obs-trajectory__semanticBadge {
+  display: inline-block;
+  min-width: 3.9rem;
+  text-align: center;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--demo-border);
+  border-radius: 999px;
+  padding: 0.05rem 0.35rem;
+  margin-right: 0.25rem;
+  color: var(--demo-muted);
+}
+
+.obs-trajectory__semanticItem--progress .obs-trajectory__semanticBadge {
+  border-color: #4caf50;
+  color: #7ad27e;
+}
+
+.obs-trajectory__semanticItem--warn .obs-trajectory__semanticBadge {
+  border-color: #ffb74d;
+  color: #ffcf7b;
+}
+
+.obs-trajectory__semanticItem--error .obs-trajectory__semanticBadge {
+  border-color: #e57373;
+  color: #f0a8a8;
+}
+
+.obs-trajectory__semanticItem--info .obs-trajectory__semanticBadge {
+  border-color: #64b5f6;
+  color: #8dc7ff;
+}
+
 .obs-trajectory__diffItem {
   display: inline-flex;
   align-items: center;
