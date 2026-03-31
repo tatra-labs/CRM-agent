@@ -127,6 +127,154 @@ export async function createAgentSession(
   };
 }
 
+/** Resolve `agent_sessions` row by chat `session_id` (FK to `chat_sessions`). */
+export async function getAgentSessionByChatSessionId(
+  client: PoolClient,
+  chatSessionId: string,
+): Promise<AgentSessionRow | null> {
+  const r = await client.query<{
+    id: string;
+    session_id: string | null;
+    system_type: "stateless_v1" | "stateful_v2";
+    user_id: string | null;
+    session_company_scope: unknown;
+    status: "active" | "closed";
+    started_at: Date;
+    ended_at: Date | null;
+    metadata: unknown;
+  }>(
+    `
+    SELECT
+      id,
+      session_id,
+      system_type,
+      user_id,
+      session_company_scope,
+      status,
+      started_at,
+      ended_at,
+      metadata
+    FROM agent_sessions
+    WHERE session_id = $1::uuid
+    LIMIT 1
+    `,
+    [chatSessionId],
+  );
+  const row = r.rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    session_id: row.session_id,
+    system_type: row.system_type,
+    user_id: row.user_id,
+    session_company_scope: toCompanyScope(row.session_company_scope),
+    status: row.status,
+    started_at: toIso(row.started_at),
+    ended_at: row.ended_at ? toIso(row.ended_at) : null,
+    metadata:
+      row.metadata && typeof row.metadata === "object"
+        ? (row.metadata as Record<string, unknown>)
+        : {},
+  };
+}
+
+export async function getMaxTurnIndexForAgentSession(
+  client: PoolClient,
+  agentSessionId: string,
+): Promise<number> {
+  const r = await client.query<{ m: string | null }>(
+    `
+    SELECT MAX(turn_index)::text AS m
+    FROM agent_turns
+    WHERE agent_session_id = $1::uuid
+    `,
+    [agentSessionId],
+  );
+  const v = r.rows[0]?.m;
+  if (v === null || v === undefined) return -1;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : -1;
+}
+
+/** Latest completed user turn `user_message_ts` (for temporal "since last message"). */
+export async function getLastUserMessageTsForAgentSession(
+  client: PoolClient,
+  agentSessionId: string,
+): Promise<string | null> {
+  const r = await client.query<{ ts: Date | null }>(
+    `
+    SELECT user_message_ts AS ts
+    FROM agent_turns
+    WHERE agent_session_id = $1::uuid
+    ORDER BY turn_index DESC
+    LIMIT 1
+    `,
+    [agentSessionId],
+  );
+  const ts = r.rows[0]?.ts;
+  return ts ? toIso(ts) : null;
+}
+
+export async function updateAgentTurnCompletion(
+  client: PoolClient,
+  input: {
+    turnId: string;
+    assistantResponse: string;
+    finalStatus: AgentTurnRow["final_status"];
+    traceSummary?: Record<string, unknown>;
+  },
+): Promise<void> {
+  await client.query(
+    `
+    UPDATE agent_turns
+    SET
+      assistant_response = $2,
+      final_status = $3,
+      trace_summary = COALESCE($4::jsonb, trace_summary)
+    WHERE id = $1::uuid
+    `,
+    [
+      input.turnId,
+      input.assistantResponse,
+      input.finalStatus,
+      input.traceSummary ? JSON.stringify(input.traceSummary) : null,
+    ],
+  );
+}
+
+export type ChatHistoryTurnRow = {
+  turn_index: number;
+  user_message: string;
+  assistant_response: string | null;
+  user_message_ts: string;
+};
+
+export async function loadChatTurnsForHistory(
+  client: PoolClient,
+  agentSessionId: string,
+): Promise<ChatHistoryTurnRow[]> {
+  const r = await client.query<{
+    turn_index: number;
+    user_message: string;
+    assistant_response: string | null;
+    user_message_ts: Date;
+  }>(
+    `
+    SELECT turn_index, user_message, assistant_response, user_message_ts
+    FROM agent_turns
+    WHERE agent_session_id = $1::uuid
+    ORDER BY turn_index ASC
+    `,
+    [agentSessionId],
+  );
+  return r.rows.map((row) => ({
+    turn_index: row.turn_index,
+    user_message: row.user_message,
+    assistant_response: row.assistant_response,
+    user_message_ts: toIso(row.user_message_ts),
+  }));
+}
+
 export async function insertTurn(
   client: PoolClient,
   input: {

@@ -296,6 +296,8 @@ export const chatRequestSchema = z.object({
   session_id: z.string().uuid(),
   message: z.string().min(1),
   session_company_scope: sessionCompanyScopeSchema.optional(),
+  /** Optional client clock for `user_message_ts` (ISO 8601). */
+  client_ts: z.string().datetime().optional(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;

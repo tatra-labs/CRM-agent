@@ -63,3 +63,12 @@ export {
 } from "@/lib/server/agent-part3/memory/session-summary";
 export type { RunSessionSummaryPipelineResult } from "@/lib/server/agent-part3/memory/session-summary";
 export { runSemanticExtractionAfterSummary } from "@/lib/server/agent-part3/memory/semantic-extract";
+export { createPart3ChildRunners } from "@/lib/server/agent-part3/child-runners";
+export { runSupervisorDecisionLlmPart3 } from "@/lib/server/agent-part3/supervisor-llm";
+export { runChatPart3 } from "@/lib/server/agent-part3/run-chat-part3";
+export type { RunChatPart3Input } from "@/lib/server/agent-part3/run-chat-part3";
+export {
+  createPart3ToolAdapters,
+  type CreatePart3ToolAdaptersInput,
+  type Part3ToolCallLogEntry,
+} from "@/lib/server/agent-part3/part3-tool-adapters";

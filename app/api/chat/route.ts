@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 import { resolveAuth } from "@/lib/server/auth";
+import {
+  getCachedChatResponse,
+  setCachedChatResponse,
+} from "@/lib/server/chat-idempotency";
 import {
   getChatSessionScope,
   insertChatSession,
@@ -14,17 +17,14 @@ import {
 } from "@/lib/server/session-scope";
 import { buildPlaceholderTrace } from "@/lib/server/trace-stub";
 import { elapsedMsSince } from "@/lib/server/timing";
+import { runChatPart3 } from "@/lib/server/agent-part3/run-chat-part3";
+import { isAgentStatefulChatEnabled, isAnthropicApiKeyConfigured } from "@/lib/env";
 
 import type { ChatResponse } from "@/lib/types/api";
+import { chatRequestSchema } from "@/lib/types/api";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-
-const bodySchema = z.object({
-  session_id: z.string().uuid(),
-  message: z.string().min(1),
-  session_company_scope: z.array(z.string().uuid()).optional(),
-});
 
 export async function POST(request: Request) {
   const started = process.hrtime();
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     return jsonError(400, "VALIDATION", "Expected JSON body");
   }
 
-  const parsed = bodySchema.safeParse(json);
+  const parsed = chatRequestSchema.safeParse(json);
   if (!parsed.success) {
     return jsonError(400, "VALIDATION", "Invalid chat request");
   }
@@ -52,6 +52,8 @@ export async function POST(request: Request) {
 
   const { session_id: sessionId } = parsed.data;
   const scopeFromBody = parsed.data.session_company_scope;
+  const idempotencyKey =
+    request.headers.get("idempotency-key") ?? request.headers.get("Idempotency-Key");
 
   const client = await pool.connect();
   let frozenScope: string[];
@@ -97,6 +99,46 @@ export async function POST(request: Request) {
         }
       }
       frozenScope = stored;
+    }
+
+    if (
+      idempotencyKey &&
+      isAgentStatefulChatEnabled() &&
+      isAnthropicApiKeyConfigured()
+    ) {
+      const cached = getCachedChatResponse(sessionId, idempotencyKey.trim());
+      if (cached) {
+        return NextResponse.json(cached);
+      }
+    }
+
+    if (isAgentStatefulChatEnabled() && isAnthropicApiKeyConfigured()) {
+      try {
+        const userMessageTs = parsed.data.client_ts
+          ? new Date(parsed.data.client_ts)
+          : new Date();
+        const chatBody = await runChatPart3({
+          pool,
+          db: client,
+          chatSessionId: sessionId,
+          message: parsed.data.message,
+          sessionCompanyScope: frozenScope,
+          userMessageTs,
+        });
+        if (idempotencyKey) {
+          setCachedChatResponse(sessionId, idempotencyKey.trim(), chatBody);
+        }
+        return NextResponse.json(chatBody);
+      } catch (err) {
+        if (err instanceof Error && err.message === "AGENT_SCOPE_MISMATCH") {
+          return jsonError(
+            409,
+            "SCOPE_MISMATCH",
+            "Agent session scope does not match the frozen chat scope",
+          );
+        }
+        throw err;
+      }
     }
 
     const trace = buildPlaceholderTrace(

@@ -235,3 +235,14 @@ export function shouldAutoProcessIngestAfterUpload(): boolean {
   }
   return process.env.NODE_ENV !== "production";
 }
+
+/**
+ * Phase 9: when true, `POST /api/chat` runs the stateful Part 3 agent (DB + Anthropic required).
+ * When false, the route returns the placeholder assistant message.
+ */
+export function isAgentStatefulChatEnabled(): boolean {
+  const raw = optional("AGENT_STATEFUL_CHAT");
+  if (!raw) return false;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
