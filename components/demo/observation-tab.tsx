@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ObservationScopePanel } from "@/components/demo/observation-scope-panel";
+import { ObservationSessionSidebar } from "@/components/demo/observation-session-sidebar";
 import { ObservationTraceBar } from "@/components/demo/observation-trace-bar";
 import { ObservationTraceDetail } from "@/components/demo/observation-trace-detail";
 
@@ -40,7 +41,10 @@ export function ObservationTab({
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
       />
-      <ObservationTraceDetail searchQuery={searchQuery} />
+      <section className="obs-tab__content" aria-label="Observation content">
+        <ObservationSessionSidebar />
+        <ObservationTraceDetail searchQuery={searchQuery} />
+      </section>
     </>
   );
 }

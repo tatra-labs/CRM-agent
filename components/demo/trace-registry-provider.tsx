@@ -36,6 +36,13 @@ export type RemoteTraceSummary = {
   trace_id: string;
   route?: string;
   started_at?: string;
+  session_id?: string;
+  agent_session_id?: string;
+  system_type?: string;
+  turn_id?: string;
+  turn_index?: number;
+  user_message?: string;
+  final_status?: string;
 };
 
 export type TraceRegistryContextValue = {

@@ -133,6 +133,11 @@ export type SupervisorLlmSpanPart3 = {
   latencyMs: number;
   inputTokens?: number;
   outputTokens?: number;
+  promptContext?: {
+    systemPrompt: string;
+    userPrompt: string;
+    loopContext: string;
+  };
 };
 
 /**
@@ -164,7 +169,10 @@ export async function persistAgentTurnObservability(
           stepIndex: ev.step,
           eventKind: "supervisor_llm",
           promptVersion: llm.promptVersion,
-          detail: { phase: "supervisor_policy_llm" },
+          detail: {
+            phase: "supervisor_policy_llm",
+            prompt_context: llm.promptContext ?? null,
+          },
           latencyMs: llm.latencyMs,
           inputTokens: llm.inputTokens ?? null,
           outputTokens: llm.outputTokens ?? null,
@@ -193,7 +201,11 @@ export async function persistAgentTurnObservability(
       stepIndex: llm.stepIndex,
       eventKind: "supervisor_llm",
       promptVersion: llm.promptVersion,
-      detail: { phase: "supervisor_policy_llm", orphan: true },
+      detail: {
+        phase: "supervisor_policy_llm",
+        orphan: true,
+        prompt_context: llm.promptContext ?? null,
+      },
       latencyMs: llm.latencyMs,
       inputTokens: llm.inputTokens ?? null,
       outputTokens: llm.outputTokens ?? null,

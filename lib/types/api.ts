@@ -357,11 +357,20 @@ export type DebugTraceDetail = z.infer<typeof debugTraceDetailSchema>;
 export const debugTraceListResponseSchema = z
   .object({
     data: z.array(
-      z.object({
-        trace_id: z.string(),
-        route: z.string().optional(),
-        started_at: z.string().optional(),
-      }),
+      z
+        .object({
+          trace_id: z.string(),
+          route: z.string().optional(),
+          started_at: z.string().optional(),
+          session_id: z.string().optional(),
+          agent_session_id: z.string().optional(),
+          system_type: z.string().optional(),
+          turn_id: z.string().optional(),
+          turn_index: z.number().optional(),
+          user_message: z.string().optional(),
+          final_status: z.string().optional(),
+        })
+        .passthrough(),
     ),
   })
   .passthrough();

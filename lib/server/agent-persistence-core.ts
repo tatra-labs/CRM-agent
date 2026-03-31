@@ -257,3 +257,30 @@ export async function recordToolCall(
   if (!row) throw new Error("recordToolCall: expected row");
   return { id: row.id };
 }
+
+export async function updateAgentTurnCompletion(
+  client: PoolClient,
+  input: {
+    turnId: string;
+    assistantResponse: string;
+    finalStatus: "succeeded" | "needs_clarification" | "failed";
+    traceSummary: unknown;
+  },
+): Promise<void> {
+  await client.query(
+    `
+    UPDATE agent_turns
+    SET
+      assistant_response = $2,
+      final_status = $3,
+      trace_summary = $4::jsonb
+    WHERE id = $1::uuid
+    `,
+    [
+      input.turnId,
+      input.assistantResponse,
+      input.finalStatus,
+      JSON.stringify(input.traceSummary ?? {}),
+    ],
+  );
+}

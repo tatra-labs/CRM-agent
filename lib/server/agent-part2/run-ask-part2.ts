@@ -4,6 +4,7 @@ import {
   createAgentSession,
   insertTurn,
   recordToolCall,
+  updateAgentTurnCompletion,
   withTransaction,
 } from "@/lib/server/agent-persistence-core";
 import { getPool } from "@/lib/server/db";
@@ -12,6 +13,7 @@ import type { AskResponse } from "@/lib/types/api";
 import type { CompanyId } from "@/lib/types/api";
 
 import { AnthropicClientPart2 } from "@/lib/server/agent-part2/llm/anthropic-client";
+import { buildAgentPromptPart2 } from "@/lib/server/agent-part2/build-prompt";
 import { runClarifierAgentPart2 } from "@/lib/server/agent-part2/agents/clarifier";
 import { runCypherAgentPart2 } from "@/lib/server/agent-part2/agents/cypher";
 import { runSqlAgentPart2 } from "@/lib/server/agent-part2/agents/sql";
@@ -23,6 +25,16 @@ import { emptyCompanyScopeErrorPart2 } from "@/lib/server/agent-part2/tools";
 const SQL_TIMEOUT_MS = 30_000;
 const ROW_LIMIT = 100;
 const MAX_CLARIFIER_WEB = 6;
+
+function stateSnapshotPart2(state: AgentStatePart2): Record<string, unknown> {
+  return {
+    activeStep: state.activeStep,
+    stopReason: state.stopReason,
+    clarifiedIntent: state.clarifiedIntent ?? null,
+    tcrc: state.toolCallResultCache?.result_ids ?? [],
+    plan: state.plan ?? null,
+  };
+}
 
 function buildEvidenceSummary(input: {
   sql?: SqlAgentResult;
@@ -204,7 +216,23 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
     },
     toolCallResultCache: { result_ids: [] },
   };
+  const trajectory: Array<Record<string, unknown>> = [
+    {
+      phase: "start",
+      ts: new Date().toISOString(),
+      state: stateSnapshotPart2(state),
+    },
+  ];
 
+  trajectory.push({
+    phase: "clarifier_prompt_context",
+    ts: new Date().toISOString(),
+    prompt_context: buildAgentPromptPart2({
+      agentId: "question_clarifying",
+      state,
+      tcrcIndex: [],
+    }),
+  });
   const clarified = await runClarifierAgentPart2({
     state,
     client,
@@ -213,8 +241,33 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
     correlationId: requestId,
   });
   state.clarifiedIntent = clarified;
+  trajectory.push({
+    phase: "clarifier",
+    ts: new Date().toISOString(),
+    clarified,
+    state: stateSnapshotPart2(state),
+  });
 
   if (clarified.ambiguity_detected && clarified.clarification_question?.trim()) {
+    if (pool && auditTurnId) {
+      const c = await pool.connect();
+      try {
+        await updateAgentTurnCompletion(c, {
+          turnId: auditTurnId,
+          assistantResponse: clarified.clarification_question,
+          finalStatus: "needs_clarification",
+          traceSummary: {
+            trace_id: traceId,
+            request_id: requestId,
+            trajectory,
+            state_final: stateSnapshotPart2(state),
+            tool_log: toolLog,
+          },
+        });
+      } finally {
+        c.release();
+      }
+    }
     return {
       answer: {
         type: "clarify",
@@ -262,8 +315,24 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
         correlationId: requestId,
       }),
     ]);
+    trajectory.push({
+      phase: "sql_and_cypher",
+      ts: new Date().toISOString(),
+      sql_result: sqlResult ?? null,
+      cypher_result: cypherResult ?? null,
+      state: stateSnapshotPart2(state),
+    });
   } else {
     if (sqlNeeded) {
+      trajectory.push({
+        phase: "sql_prompt_context",
+        ts: new Date().toISOString(),
+        prompt_context: buildAgentPromptPart2({
+          agentId: "sql_querying",
+          state,
+          tcrcIndex: [],
+        }),
+      });
       sqlResult = await runSqlAgentPart2({
         state,
         client,
@@ -272,8 +341,23 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
         rowLimit: ROW_LIMIT,
         correlationId: requestId,
       });
+      trajectory.push({
+        phase: "sql",
+        ts: new Date().toISOString(),
+        sql_result: sqlResult,
+        state: stateSnapshotPart2(state),
+      });
     }
     if (cypherNeeded) {
+      trajectory.push({
+        phase: "cypher_prompt_context",
+        ts: new Date().toISOString(),
+        prompt_context: buildAgentPromptPart2({
+          agentId: "cypher_querying",
+          state,
+          tcrcIndex: [],
+        }),
+      });
       cypherResult = await runCypherAgentPart2({
         state,
         client,
@@ -281,6 +365,12 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
         timeoutMs: SQL_TIMEOUT_MS,
         rowLimit: ROW_LIMIT,
         correlationId: requestId,
+      });
+      trajectory.push({
+        phase: "cypher",
+        ts: new Date().toISOString(),
+        cypher_result: cypherResult,
+        state: stateSnapshotPart2(state),
       });
     }
   }
@@ -302,6 +392,36 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
     evidenceSummary,
     correlationId: requestId,
   });
+  trajectory.push({
+    phase: "synthesis",
+    ts: new Date().toISOString(),
+    evidence_summary: evidenceSummary,
+    state: stateSnapshotPart2(state),
+  });
+
+  if (pool && auditTurnId) {
+    const c = await pool.connect();
+    try {
+      await updateAgentTurnCompletion(c, {
+        turnId: auditTurnId,
+        assistantResponse: answerText,
+        finalStatus: "succeeded",
+        traceSummary: {
+          trace_id: traceId,
+          request_id: requestId,
+          trajectory,
+          clarified_intent: clarified,
+          sql_result: sqlResult ?? null,
+          cypher_result: cypherResult ?? null,
+          evidence_summary: evidenceSummary,
+          state_final: stateSnapshotPart2(state),
+          tool_log: toolLog,
+        },
+      });
+    } finally {
+      c.release();
+    }
+  }
 
   return {
     answer: {

@@ -49,6 +49,11 @@ export async function runSupervisorDecisionLlmPart3(input: {
     latencyMs: number;
     inputTokens?: number;
     outputTokens?: number;
+    promptContext?: {
+      systemPrompt: string;
+      userPrompt: string;
+      loopContext: string;
+    };
   }) => void | Promise<void>;
 }): Promise<SupervisorDecision> {
   const { state, client, correlationId, ctx, proceduralMemoryText, tcrc, onAfterLlm } = input;
@@ -108,6 +113,11 @@ sufficiency: ${JSON.stringify(suff)}
     latencyMs,
     inputTokens: res.usage?.inputTokens,
     outputTokens: res.usage?.outputTokens,
+    promptContext: {
+      systemPrompt: built.systemPrompt,
+      userPrompt: built.userPrompt,
+      loopContext,
+    },
   });
 
   const raw = extractFirstJsonObjectPart3(res.text);

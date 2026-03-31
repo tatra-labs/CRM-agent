@@ -6,6 +6,7 @@ import type { CompanyId } from "@/lib/types/api";
 import type { TraceEnvelope } from "@/lib/types/api";
 
 import { createPart3ChildRunners } from "@/lib/server/agent-part3/child-runners";
+import { buildAgentPromptPart3 } from "@/lib/server/agent-part3/build-prompt";
 import { createPart3ToolAdapters, type Part3ToolCallLogEntry } from "@/lib/server/agent-part3/part3-tool-adapters";
 import { applyMemoryPackToAgentState, loadMemoryPackForAgentTurn } from "@/lib/server/agent-part3/memory/loader";
 import { runSessionSummaryPipelineIfNeeded } from "@/lib/server/agent-part3/memory/session-summary";
@@ -29,7 +30,24 @@ import { runSupervisorDecisionLlmPart3 } from "@/lib/server/agent-part3/supervis
 import { runSupervisorTurnPart3, type SupervisorStepEventPart3 } from "@/lib/server/agent-part3/supervisor";
 import { TcrcServicePart3 } from "@/lib/server/agent-part3/tcrc-service";
 import type { AgentStatePart3 } from "@/lib/server/agent-part3/types";
+import type { PromptAgentKeyPart3 } from "@/lib/server/agent-part3/prompts/registry";
+import { inferTimeWindowUtcForAgentStatePart3 } from "@/lib/server/agent-part3/time/temporal-context";
 import { scopeArraysEqual } from "@/lib/server/session-scope";
+
+function stateSnapshotPart3(state: AgentStatePart3): Record<string, unknown> {
+  return {
+    activeStep: state.activeStep,
+    stopReason: state.stopReason,
+    clarifiedIntent: state.clarifiedIntent ?? null,
+    plan: state.plan ?? null,
+    tcrc: state.toolCallResultCache?.result_ids ?? [],
+    referralCache: state.referralCache ?? null,
+    recentTurns: state.recentTurns ?? [],
+    sessionSummary: state.sessionSummary ?? null,
+    semanticMemoryHits: state.semanticMemoryHits ?? [],
+    proceduralMemoryId: state.proceduralMemoryId ?? null,
+  };
+}
 
 function mapFinalStatus(state: AgentStatePart3): "succeeded" | "needs_clarification" | "failed" {
   if (state.activeStep === "blocked_empty_scope") return "failed";
@@ -187,6 +205,13 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
     const toolLog: Part3ToolCallLogEntry[] = [];
     const stepEvents: SupervisorStepEventPart3[] = [];
     const supervisorLlmSpans: SupervisorLlmSpanPart3[] = [];
+    const trajectory: Array<Record<string, unknown>> = [
+      {
+        phase: "start",
+        ts: new Date().toISOString(),
+        state: stateSnapshotPart3(state),
+      },
+    ];
     const tcrc = new TcrcServicePart3(tx, agentSession.id);
     const tools = createPart3ToolAdapters({
       pool,
@@ -224,7 +249,7 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
     });
 
     const client = new AnthropicClientPart3();
-    const children = createPart3ChildRunners({
+    const rawChildren = createPart3ChildRunners({
       client,
       tools,
       tcrc,
@@ -235,6 +260,94 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
         turnId: turnRow.id,
       },
     });
+    const children = {
+      ...rawChildren,
+      runClarifier: async (s: AgentStatePart3) => {
+        const tcrcIndex = (await tcrc.listRecent(20)).map((e) => ({
+          id: e.id,
+          summary: String((e.summary_payload as { intent?: unknown })?.intent ?? e.result_type),
+        }));
+        const prompt = buildAgentPromptPart3({
+          agentId: "question_clarifying" as PromptAgentKeyPart3,
+          state: s,
+          proceduralMemoryText: memoryPack.proceduralMemoryText,
+          timeWindowUtc: inferTimeWindowUtcForAgentStatePart3(s) ?? undefined,
+          tcrcIndex,
+        });
+        trajectory.push({ phase: "before_child", child: "question_clarifying", prompt_context: prompt, state: stateSnapshotPart3(s), ts: new Date().toISOString() });
+        const out = await rawChildren.runClarifier(s);
+        trajectory.push({ phase: "after_child", child: "question_clarifying", result: out, ts: new Date().toISOString() });
+        return out;
+      },
+      runSqlAgent: async (s: AgentStatePart3) => {
+        const tcrcIndex = (await tcrc.listRecent(20)).map((e) => ({
+          id: e.id,
+          summary: String((e.summary_payload as { intent?: unknown })?.intent ?? e.result_type),
+        }));
+        const prompt = buildAgentPromptPart3({
+          agentId: "sql_querying" as PromptAgentKeyPart3,
+          state: s,
+          proceduralMemoryText: memoryPack.proceduralMemoryText,
+          timeWindowUtc: inferTimeWindowUtcForAgentStatePart3(s) ?? undefined,
+          tcrcIndex,
+        });
+        trajectory.push({ phase: "before_child", child: "sql_querying", prompt_context: prompt, state: stateSnapshotPart3(s), ts: new Date().toISOString() });
+        const out = await rawChildren.runSqlAgent(s);
+        trajectory.push({ phase: "after_child", child: "sql_querying", result: out, ts: new Date().toISOString() });
+        return out;
+      },
+      runCypherAgent: async (s: AgentStatePart3) => {
+        const tcrcIndex = (await tcrc.listRecent(20)).map((e) => ({
+          id: e.id,
+          summary: String((e.summary_payload as { intent?: unknown })?.intent ?? e.result_type),
+        }));
+        const prompt = buildAgentPromptPart3({
+          agentId: "cypher_querying" as PromptAgentKeyPart3,
+          state: s,
+          proceduralMemoryText: memoryPack.proceduralMemoryText,
+          timeWindowUtc: inferTimeWindowUtcForAgentStatePart3(s) ?? undefined,
+          tcrcIndex,
+        });
+        trajectory.push({ phase: "before_child", child: "cypher_querying", prompt_context: prompt, state: stateSnapshotPart3(s), ts: new Date().toISOString() });
+        const out = await rawChildren.runCypherAgent(s);
+        trajectory.push({ phase: "after_child", child: "cypher_querying", result: out, ts: new Date().toISOString() });
+        return out;
+      },
+      runReferral: async (s: AgentStatePart3) => {
+        const tcrcIndex = (await tcrc.listRecent(20)).map((e) => ({
+          id: e.id,
+          summary: String((e.summary_payload as { intent?: unknown })?.intent ?? e.result_type),
+        }));
+        const prompt = buildAgentPromptPart3({
+          agentId: "referral" as PromptAgentKeyPart3,
+          state: s,
+          proceduralMemoryText: memoryPack.proceduralMemoryText,
+          timeWindowUtc: inferTimeWindowUtcForAgentStatePart3(s) ?? undefined,
+          tcrcIndex,
+        });
+        trajectory.push({ phase: "before_child", child: "referral", prompt_context: prompt, state: stateSnapshotPart3(s), ts: new Date().toISOString() });
+        const out = await rawChildren.runReferral(s);
+        trajectory.push({ phase: "after_child", child: "referral", result: out, ts: new Date().toISOString() });
+        return out;
+      },
+      runTcrcManagement: async (s: AgentStatePart3) => {
+        const tcrcIndex = (await tcrc.listRecent(20)).map((e) => ({
+          id: e.id,
+          summary: String((e.summary_payload as { intent?: unknown })?.intent ?? e.result_type),
+        }));
+        const prompt = buildAgentPromptPart3({
+          agentId: "tcrc_management" as PromptAgentKeyPart3,
+          state: s,
+          proceduralMemoryText: memoryPack.proceduralMemoryText,
+          timeWindowUtc: inferTimeWindowUtcForAgentStatePart3(s) ?? undefined,
+          tcrcIndex,
+        });
+        trajectory.push({ phase: "before_child", child: "tcrc_management", prompt_context: prompt, state: stateSnapshotPart3(s), ts: new Date().toISOString() });
+        const out = await rawChildren.runTcrcManagement(s);
+        trajectory.push({ phase: "after_child", child: "tcrc_management", result: out, ts: new Date().toISOString() });
+        return out;
+      },
+    };
 
     state = await runSupervisorTurnPart3(state, {
       decide: (ctx) =>
@@ -247,6 +360,18 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
           tcrc,
           onAfterLlm: async (span) => {
             supervisorLlmSpans.push(span);
+            trajectory.push({
+              phase: "supervisor_llm",
+              ts: new Date().toISOString(),
+              step: span.stepIndex,
+              promptVersion: span.promptVersion,
+              tokens: {
+                input: span.inputTokens ?? null,
+                output: span.outputTokens ?? null,
+              },
+              latencyMs: span.latencyMs,
+              promptContext: span.promptContext ?? null,
+            });
           },
         }),
       children,
@@ -256,7 +381,18 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
       maxWebSearches: 8,
       onStep: (ev) => {
         stepEvents.push(ev);
+        trajectory.push({
+          phase: "supervisor_step",
+          ts: new Date().toISOString(),
+          event: ev,
+          state: stateSnapshotPart3(state),
+        });
       },
+    });
+    trajectory.push({
+      phase: "supervisor_done",
+      ts: new Date().toISOString(),
+      state: stateSnapshotPart3(state),
     });
 
     await persistAgentTurnObservability(tx, {
@@ -295,9 +431,14 @@ export async function runChatPart3(input: RunChatPart3Input): Promise<ChatRespon
       finalStatus,
       traceSummary: {
         trace_id: traceId,
+        request_id: requestId,
         stop_reason: state.stopReason,
         tool_log: toolLog,
         supervisor_steps: stepEvents,
+        supervisor_llm_spans: supervisorLlmSpans,
+        memory_pack_loaded: memoryPack,
+        state_final: stateSnapshotPart3(state),
+        trajectory,
       },
     });
 
