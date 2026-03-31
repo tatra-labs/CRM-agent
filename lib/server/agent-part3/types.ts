@@ -168,6 +168,8 @@ export const agentStatePart3Schema = z.object({
   sessionId: z.string().uuid().optional(),
   turnId: z.string().uuid(),
   nowTs: z.string().datetime(),
+  sessionTimezone: z.string().optional(),
+  previousUserMessageTs: z.string().datetime().optional(),
   sessionCompanyScope: sessionCompanyScopeSchema,
   userQuery: userQuerySchema,
   clarifiedIntent: clarifiedIntentSchema.optional(),

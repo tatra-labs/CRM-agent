@@ -1,6 +1,7 @@
 import { AnthropicClientPart2 } from "@/lib/server/agent-part2/llm/anthropic-client";
 import { extractFirstJsonObject } from "@/lib/server/agent-part2/parse-model-json";
 import { buildAgentPromptPart2 } from "@/lib/server/agent-part2/build-prompt";
+import { inferTimeWindowUtcForAgentStatePart2 } from "@/lib/server/agent-part2/time/temporal-context";
 import {
   clarifiedIntentSchema,
   type AgentStatePart2,
@@ -43,6 +44,7 @@ export async function runClarifierAgentPart2(input: {
   const built = buildAgentPromptPart2({
     agentId: "question_clarifying",
     state,
+    timeWindowUtc: inferTimeWindowUtcForAgentStatePart2(state) ?? undefined,
   });
 
   const pass1 = await client.createMessage({

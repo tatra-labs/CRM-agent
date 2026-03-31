@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { AnthropicClientPart2 } from "@/lib/server/agent-part2/llm/anthropic-client";
 import { extractFirstJsonObject } from "@/lib/server/agent-part2/parse-model-json";
 import { buildAgentPromptPart2 } from "@/lib/server/agent-part2/build-prompt";
+import { inferTimeWindowUtcForAgentStatePart2 } from "@/lib/server/agent-part2/time/temporal-context";
 import { summarizeTabularResult } from "@/lib/server/agent-part2/summarize-tool-result";
 import type { AgentStatePart2, CypherAgentResult } from "@/lib/server/agent-part2/types";
 import type { AgentToolAdaptersPart2 } from "@/lib/server/agent-part2/tools";
@@ -53,6 +54,7 @@ export async function runCypherAgentPart2(input: {
   const built = buildAgentPromptPart2({
     agentId: "cypher_querying",
     state,
+    timeWindowUtc: inferTimeWindowUtcForAgentStatePart2(state) ?? undefined,
   });
 
   const llm = await client.createMessage({

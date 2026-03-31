@@ -1,6 +1,7 @@
 import { AnthropicClientPart3 } from "@/lib/server/agent-part3/llm/anthropic-client";
 import { extractFirstJsonObjectPart3 } from "@/lib/server/agent-part3/parse-model-json";
 import { buildAgentPromptPart3 } from "@/lib/server/agent-part3/build-prompt";
+import { inferTimeWindowUtcForAgentStatePart3 } from "@/lib/server/agent-part3/time/temporal-context";
 import type { TcrcManagementChildResultPart3 } from "@/lib/server/agent-part3/dispatcher";
 import type { AgentStatePart3 } from "@/lib/server/agent-part3/types";
 import { tcrcManagementOpSchema } from "@/lib/server/agent-part3/types";
@@ -41,6 +42,7 @@ export async function runTcrcManagementAgentPart3(input: {
     agentId: "tcrc_management",
     state,
     tcrcIndex: tcrcIndex.map((x) => ({ id: x.id, summary: x.summary })),
+    timeWindowUtc: inferTimeWindowUtcForAgentStatePart3(state) ?? undefined,
   });
 
   const llm = await client.createMessage({

@@ -54,3 +54,11 @@ export { summarizeTabularResult } from "@/lib/server/agent-part2/summarize-tool-
 export * from "@/lib/server/agent-part2/agents";
 export { runAskPart2 } from "@/lib/server/agent-part2/run-ask-part2";
 export { createPart2ChildRunners } from "@/lib/server/agent-part2/child-runners";
+export {
+  buildTemporalContextFromUserText,
+  inferTimeWindowUtcForAgentStatePart2,
+} from "@/lib/server/agent-part2/time/temporal-context";
+export type {
+  BuildTemporalContextInput,
+  TemporalContext,
+} from "@/lib/server/agent-part2/time/temporal-context";

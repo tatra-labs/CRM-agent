@@ -143,6 +143,10 @@ export const agentStatePart2Schema = z.object({
   sessionId: z.string().uuid().optional(),
   turnId: z.string().uuid(),
   nowTs: z.string().datetime(),
+  /** IANA timezone for labels (v1); API may set from session metadata. */
+  sessionTimezone: z.string().optional(),
+  /** ISO timestamp of the previous user message (for “since we last spoke” windows). */
+  previousUserMessageTs: z.string().datetime().optional(),
   sessionCompanyScope: sessionCompanyScopeSchema,
   userQuery: userQuerySchema,
   clarifiedIntent: clarifiedIntentSchema.optional(),
