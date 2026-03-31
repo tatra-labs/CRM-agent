@@ -782,6 +782,17 @@ body {
   gap: 0.35rem;
 }
 
+.obs-trajectory__semanticList {
+  margin: 0 0 0.4rem;
+  padding-left: 1rem;
+}
+
+.obs-trajectory__semanticItem {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--demo-text);
+}
+
 .obs-trajectory__diffItem {
   display: inline-flex;
   align-items: center;

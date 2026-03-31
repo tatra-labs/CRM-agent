@@ -82,6 +82,99 @@ function stateDiff(
   return out;
 }
 
+function asArray(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : [];
+}
+
+function len(v: unknown): number {
+  return asArray(v).length;
+}
+
+function semanticDiffSummaries(
+  prev: Record<string, unknown> | null,
+  next: Record<string, unknown> | null,
+  diffs: Array<{ key: string; before: unknown; after: unknown }>,
+): string[] {
+  if (!next) return [];
+  const out: string[] = [];
+
+  const prevTcrc = len(prev?.tcrc);
+  const nextTcrc = len(next.tcrc);
+  if (prevTcrc !== nextTcrc) {
+    const delta = nextTcrc - prevTcrc;
+    out.push(`TCRC ${delta > 0 ? `+${delta}` : delta} (${nextTcrc} total)`);
+  }
+
+  const prevTurns = len(prev?.recentTurns);
+  const nextTurns = len(next.recentTurns);
+  if (prevTurns !== nextTurns) {
+    out.push(`Recent turn summaries ${prevTurns} -> ${nextTurns}`);
+  }
+
+  const prevFacts = len(prev?.semanticMemoryHits);
+  const nextFacts = len(next.semanticMemoryHits);
+  if (prevFacts !== nextFacts) {
+    out.push(`Semantic memory hits ${prevFacts} -> ${nextFacts}`);
+  }
+
+  const prevReferral = asObject(prev?.referralCache ?? null);
+  const nextReferral = asObject(next.referralCache ?? null);
+  if (!prevReferral && nextReferral) {
+    out.push(
+      `Referral resolved -> ${String(nextReferral.referent_id ?? "unknown referent")}`,
+    );
+  } else if (prevReferral && !nextReferral) {
+    out.push("Referral cache cleared");
+  } else if (
+    prevReferral &&
+    nextReferral &&
+    stableJson(prevReferral) !== stableJson(nextReferral)
+  ) {
+    out.push(
+      `Referral updated: ${String(prevReferral.referent_id ?? "?")} -> ${String(nextReferral.referent_id ?? "?")}`,
+    );
+  }
+
+  const prevStop = typeof prev?.stopReason === "string" ? prev.stopReason : null;
+  const nextStop = typeof next.stopReason === "string" ? next.stopReason : null;
+  if (prevStop !== nextStop) {
+    out.push(`Stop reason ${prevStop ?? "none"} -> ${nextStop ?? "none"}`);
+  }
+
+  const prevStep = typeof prev?.activeStep === "string" ? prev.activeStep : null;
+  const nextStep = typeof next.activeStep === "string" ? next.activeStep : null;
+  if (prevStep !== nextStep) {
+    out.push(`Active step ${prevStep ?? "none"} -> ${nextStep ?? "none"}`);
+  }
+
+  const prevPlan = asObject(prev?.plan ?? null);
+  const nextPlan = asObject(next.plan ?? null);
+  if (!prevPlan && nextPlan) {
+    out.push("Plan initialized");
+  } else if (prevPlan && nextPlan) {
+    const prevOutline = asArray(prevPlan.final_response_outline);
+    const nextOutline = asArray(nextPlan.final_response_outline);
+    if (prevOutline.length !== nextOutline.length) {
+      out.push(
+        `Final response outline ${prevOutline.length} -> ${nextOutline.length} bullets`,
+      );
+    }
+    const prevMissing = asArray(prevPlan.missing_information);
+    const nextMissing = asArray(nextPlan.missing_information);
+    if (prevMissing.length !== nextMissing.length) {
+      out.push(
+        `Missing-information list ${prevMissing.length} -> ${nextMissing.length}`,
+      );
+    }
+  }
+
+  // fallback if key-changed but no semantic summary was inferred
+  if (out.length === 0 && diffs.length > 0) {
+    out.push(`${diffs.length} state fields changed`);
+  }
+  return out;
+}
+
 export function ObservationTrajectoryTimeline({ detail }: Props) {
   const items = useMemo(() => {
     const traceSummary =
@@ -196,6 +289,11 @@ export function ObservationTrajectoryTimeline({ detail }: Props) {
               prevWithState?.stateSnapshot ?? null,
               item.stateSnapshot ?? null,
             );
+            const semantic = semanticDiffSummaries(
+              prevWithState?.stateSnapshot ?? null,
+              item.stateSnapshot ?? null,
+              diffs,
+            );
             return (
               <li key={`${item.ts}-${idx}`} className="obs-trajectory__item">
                 <div className="obs-trajectory__meta">
@@ -210,6 +308,15 @@ export function ObservationTrajectoryTimeline({ detail }: Props) {
                     <div className="obs-trajectory__diffTitle">
                       State changes ({diffs.length})
                     </div>
+                    {semantic.length > 0 ? (
+                      <ul className="obs-trajectory__semanticList">
+                        {semantic.map((s, si) => (
+                          <li key={`${idx}-sem-${si}`} className="obs-trajectory__semanticItem">
+                            {s}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                     <ul className="obs-trajectory__diffList">
                       {diffs.slice(0, 8).map((d) => (
                         <li key={d.key} className="obs-trajectory__diffItem">
