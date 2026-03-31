@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AgentObservationShortcut } from "@/components/demo/agent-observation-shortcut";
+import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
 import { useDemoSettings } from "@/components/demo/demo-settings-provider";
 import { useTraceRegistry } from "@/components/demo/trace-registry-provider";
 import {
@@ -13,11 +14,18 @@ import {
 } from "@/components/shared";
 import { fetchAsk } from "@/lib/api/ask";
 import { ApiRequestError } from "@/lib/api/client";
+import { labelForCompanyId, normalizeScope } from "@/lib/demo/company-scope";
 import {
   prependAgent1History,
   readAgent1History,
   type Agent1HistoryItem,
 } from "@/lib/demo/agent1-history";
+import {
+  prependNewAgent1Session,
+  readAgent1Sessions,
+  upsertAgent1Session,
+  type Agent1SessionMeta,
+} from "@/lib/demo/agent1-sessions";
 import { buildObservationHref } from "@/lib/demo/observation-links";
 
 import type { AskResponse } from "@/lib/types/api";
@@ -49,9 +57,16 @@ function hasUiPayload(payload: AskResponse["ui_payload"]): boolean {
 }
 
 export function Agent1Tab() {
-  const { getSessionCompanyScopeForApi } = useDemoSettings();
+  const { companies } = useDemoCompanies();
+  const {
+    getSessionCompanyScopeForApi,
+    beginSessionLock,
+    endSessionLock,
+  } = useDemoSettings();
   const { registerFromAskSuccess } = useTraceRegistry();
 
+  const [sessions, setSessions] = useState<Agent1SessionMeta[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [history, setHistory] = useState<Agent1HistoryItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -62,38 +77,97 @@ export function Agent1Tab() {
   const [drawerPayload, setDrawerPayload] = useState<unknown>(null);
 
   useEffect(() => {
+    const sessionList = readAgent1Sessions();
     const h = readAgent1History();
+    if (sessionList.length === 0) {
+      const { sessions: next, id } = prependNewAgent1Session([]);
+      setSessions(next);
+      setActiveSessionId(id);
+    } else {
+      setSessions(sessionList);
+      setActiveSessionId(sessionList[0].id);
+    }
     setHistory(h);
-    setActiveId(h[0]?.id ?? null);
+    setActiveId(null);
   }, []);
 
-  const activeItem = useMemo(
-    () => history.find((h) => h.id === activeId) ?? null,
-    [history, activeId],
+  useEffect(() => {
+    if (!activeSessionId) return;
+    const inSession = history.filter((h) => h.sessionId === activeSessionId);
+    setActiveId(inSession[0]?.id ?? null);
+  }, [activeSessionId, history]);
+
+  useEffect(() => {
+    if (!activeSessionId) return;
+    const meta = sessions.find((s) => s.id === activeSessionId);
+    if (meta?.frozenScope !== undefined) {
+      beginSessionLock(activeSessionId, normalizeScope(meta.frozenScope));
+    } else {
+      endSessionLock();
+    }
+  }, [activeSessionId, sessions, beginSessionLock, endSessionLock]);
+
+  const historyForSession = useMemo(
+    () => history.filter((h) => h.sessionId === activeSessionId),
+    [history, activeSessionId],
   );
+
+  const activeItem = useMemo(
+    () => historyForSession.find((h) => h.id === activeId) ?? null,
+    [historyForSession, activeId],
+  );
+
+  const activeSessionMeta = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) ?? null,
+    [sessions, activeSessionId],
+  );
+
+  const scopeLabels = useMemo(() => {
+    const scope = activeSessionMeta?.frozenScope ?? [];
+    if (scope.length === 0) return ["none"];
+    return scope.map((id) => labelForCompanyId(id, companies));
+  }, [activeSessionMeta?.frozenScope, companies]);
 
   const onSend = useCallback(async () => {
     const q = draft.trim();
-    if (!q || loading) return;
+    if (!q || loading || !activeSessionId) return;
     setLoading(true);
     setError(null);
     try {
       const scope = getSessionCompanyScopeForApi();
-      const body =
-        scope.length > 0
-          ? { question: q, session_company_scope: scope }
-          : { question: q };
+      const body = {
+        session_id: activeSessionId,
+        question: q,
+        session_company_scope: scope,
+      };
       const response = await fetchAsk(body);
       registerFromAskSuccess(response);
+      const frozen = normalizeScope(response.trace?.session_company_scope ?? scope);
+      beginSessionLock(activeSessionId, frozen);
 
       const item: Agent1HistoryItem = {
         id: crypto.randomUUID(),
+        sessionId: activeSessionId,
         at: new Date().toISOString(),
         question: q,
         response,
       };
       setHistory((prev) => prependAgent1History(item, prev));
       setActiveId(item.id);
+      setSessions((prev) => {
+        const existing = prev.find((s) => s.id === activeSessionId);
+        const title = existing?.title ?? truncate(q, 52);
+        return upsertAgent1Session(
+          {
+            id: activeSessionId,
+            createdAt: existing?.createdAt ?? new Date().toISOString(),
+            frozenScope: frozen,
+            lastActivityAt: new Date().toISOString(),
+            title,
+          },
+          prev,
+        );
+      });
       setDraft("");
     } catch (e) {
       setError(e);
@@ -103,9 +177,24 @@ export function Agent1Tab() {
   }, [
     draft,
     loading,
+    activeSessionId,
     getSessionCompanyScopeForApi,
     registerFromAskSuccess,
+    beginSessionLock,
   ]);
+
+  const newSession = useCallback(() => {
+    let newId = "";
+    setSessions((prev) => {
+      const { sessions: next, id } = prependNewAgent1Session(prev);
+      newId = id;
+      return next;
+    });
+    setActiveSessionId(newId);
+    setActiveId(null);
+    setDraft("");
+    setError(null);
+  }, []);
 
   const trace = activeItem?.response.trace;
 
@@ -123,27 +212,38 @@ export function Agent1Tab() {
 
       <div className="agent1-tab__layout">
         <aside className="agent1-tab__sidebar" aria-label="Recent asks">
-          <h2 className="agent1-tab__sidebarTitle">Recent asks</h2>
-          {history.length === 0 ? (
-            <p className="agent1-tab__muted">No asks yet.</p>
+          <div className="agent2-tab__sidebarHead">
+            <h2 className="agent1-tab__sidebarTitle">Sessions</h2>
+            <button
+              type="button"
+              className="agent2-tab__newSession"
+              onClick={newSession}
+            >
+              New session
+            </button>
+          </div>
+          {sessions.length === 0 ? (
+            <p className="agent1-tab__muted">No sessions.</p>
           ) : (
             <ul className="agent1-tab__sidebarList">
-              {history.map((h) => (
-                <li key={h.id}>
+              {sessions.map((s) => (
+                <li key={s.id}>
                   <button
                     type="button"
                     className={
-                      activeId === h.id
+                      activeSessionId === s.id
                         ? "agent1-tab__sidebarBtn agent1-tab__sidebarBtn--active"
                         : "agent1-tab__sidebarBtn"
                     }
-                    onClick={() => setActiveId(h.id)}
+                    onClick={() => setActiveSessionId(s.id)}
                   >
                     <span className="agent1-tab__sidebarQ">
-                      {truncate(h.question, 72)}
+                      {s.title ?? `Session ${s.id.slice(0, 8)}…`}
                     </span>
                     <span className="agent1-tab__sidebarTime">
-                      {new Date(h.at).toLocaleString()}
+                      {s.lastActivityAt
+                        ? new Date(s.lastActivityAt).toLocaleString()
+                        : "New"}
                     </span>
                   </button>
                 </li>
@@ -153,6 +253,13 @@ export function Agent1Tab() {
         </aside>
 
         <main className="agent1-tab__main">
+          {activeSessionMeta ? (
+            <p className="agent2-tab__sessionMeta">
+              <code className="demo-shell__code">{activeSessionMeta.id}</code> ·{" "}
+              accessible companies: <strong>{scopeLabels.join(", ")}</strong>
+            </p>
+          ) : null}
+
           {error ? (
             <ApiErrorAlert
               error={
@@ -168,7 +275,7 @@ export function Agent1Tab() {
           <div className="agent1-tab__thread" aria-live="polite">
             {!activeItem ? (
               <p className="agent1-tab__muted">
-                Ask a question below, or pick a recent ask from the sidebar.
+                Ask a question below, or select another session from the sidebar.
               </p>
             ) : (
               <>
@@ -275,7 +382,7 @@ export function Agent1Tab() {
             <button
               type="submit"
               className="agent1-tab__send"
-              disabled={loading || !draft.trim()}
+              disabled={loading || !draft.trim() || !activeSessionId}
             >
               {loading ? "Sending…" : "Send"}
             </button>

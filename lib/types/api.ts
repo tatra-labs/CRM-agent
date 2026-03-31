@@ -275,6 +275,7 @@ export type IngestReviewBody = z.infer<typeof ingestReviewBodySchema>;
 // -----------------------------------------------------------------------------
 
 export const askRequestSchema = z.object({
+  session_id: z.string().uuid().optional(),
   question: z.string().min(1),
   session_company_scope: sessionCompanyScopeSchema.optional(),
 });
@@ -283,6 +284,7 @@ export type AskRequest = z.infer<typeof askRequestSchema>;
 
 export const askResponseSchema = z
   .object({
+    session_id: z.string().uuid().optional(),
     answer: z.unknown(),
     evidence_summary: z.string().optional(),
     trace: traceEnvelopeSchema.optional(),

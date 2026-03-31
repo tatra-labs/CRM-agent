@@ -232,6 +232,7 @@ npm run ci
 | `doc/backend-design.md` | API contracts + route behavior |
 | `doc/frontend-design.md` | Tab architecture + UX patterns |
 | `doc/agent-design.md` | Agent design reference |
+| `doc/env-setup-tutorial.md` | Environment variable tutorial + sample setups |
 | `plan/agent_plan.md` | Agent implementation phases/status |
 | `plan/frontend_plan.md` | Frontend implementation phases/status |
 | `e2e/README.md` | E2E strategy and manual QA checklist |
