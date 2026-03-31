@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 import { AgentObservationShortcut } from "@/components/demo/agent-observation-shortcut";
 import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
@@ -40,10 +42,35 @@ function AnswerBody({ answer }: { answer: unknown }) {
     return <p className="agent1-tab__muted">—</p>;
   }
   if (typeof answer === "string") {
-    return <p className="agent1-tab__answerText">{answer}</p>;
+    return (
+      <div className="agent1-tab__answerMarkdown">
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
+      </div>
+    );
   }
   if (typeof answer === "number" || typeof answer === "boolean") {
     return <p className="agent1-tab__answerText">{String(answer)}</p>;
+  }
+  if (typeof answer === "object" && !Array.isArray(answer)) {
+    const record = answer as Record<string, unknown>;
+    const markdownText =
+      typeof record.text === "string"
+        ? record.text
+        : typeof record.answer === "string"
+          ? record.answer
+          : null;
+    if (markdownText) {
+      return (
+        <div className="agent1-tab__answerMarkdown">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            {markdownText}
+          </ReactMarkdown>
+          <div className="agent1-tab__answerJson">
+            <JsonCollapse data={answer} label="answer_raw_json" defaultOpen={false} />
+          </div>
+        </div>
+      );
+    }
   }
   return (
     <div className="agent1-tab__answerJson">
@@ -54,6 +81,41 @@ function AnswerBody({ answer }: { answer: unknown }) {
 
 function hasUiPayload(payload: AskResponse["ui_payload"]): boolean {
   return payload !== null && payload !== undefined;
+}
+
+function extractTables(payload: unknown): Array<{
+  kind: string;
+  tcrcResultId: string | null;
+  rowCount: number;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+}> {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
+  const tables = (payload as Record<string, unknown>).tables;
+  if (!Array.isArray(tables)) return [];
+  return tables
+    .map((t) => {
+      if (!t || typeof t !== "object" || Array.isArray(t)) return null;
+      const o = t as Record<string, unknown>;
+      const columns = Array.isArray(o.columns)
+        ? o.columns.filter((c): c is string => typeof c === "string")
+        : [];
+      const rows = Array.isArray(o.rows)
+        ? o.rows.filter(
+            (r): r is Record<string, unknown> =>
+              Boolean(r) && typeof r === "object" && !Array.isArray(r),
+          )
+        : [];
+      return {
+        kind: typeof o.kind === "string" ? o.kind : "table",
+        tcrcResultId:
+          typeof o.tcrc_result_id === "string" ? o.tcrc_result_id : null,
+        rowCount: typeof o.row_count === "number" ? o.row_count : rows.length,
+        columns,
+        rows,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 }
 
 export function Agent1Tab() {
@@ -197,6 +259,10 @@ export function Agent1Tab() {
   }, []);
 
   const trace = activeItem?.response.trace;
+  const tableBlocks = useMemo(
+    () => extractTables(activeItem?.response.ui_payload),
+    [activeItem?.response.ui_payload],
+  );
 
   return (
     <div className="agent1-tab">
@@ -286,6 +352,48 @@ export function Agent1Tab() {
                 <div className="agent1-tab__bubble agent1-tab__bubble--asst">
                   <div className="agent1-tab__bubbleLabel">Analyst</div>
                   <AnswerBody answer={activeItem.response.answer} />
+                  {tableBlocks.length > 0 ? (
+                    <section className="agent1-tab__resultTableSection">
+                      <h3 className="agent1-tab__evidenceTitle">Result preview</h3>
+                      {tableBlocks.map((tb, idx) => (
+                        <div key={`${tb.kind}-${tb.tcrcResultId ?? idx}`} className="agent1-tab__resultTableWrap">
+                          <p className="agent1-tab__resultTableMeta">
+                            <strong>{tb.kind.toUpperCase()}</strong>
+                            {" · "}
+                            rows: <strong>{tb.rowCount}</strong>
+                            {tb.tcrcResultId ? (
+                              <>
+                                {" · "}cached result:{" "}
+                                <code className="demo-shell__code">{tb.tcrcResultId}</code>
+                              </>
+                            ) : null}
+                          </p>
+                          <div className="agent1-tab__resultTableScroll">
+                            <table className="agent1-tab__resultTable">
+                              <thead>
+                                <tr>
+                                  {tb.columns.map((c) => (
+                                    <th key={c}>{c}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {tb.rows.map((row, ri) => (
+                                  <tr key={ri}>
+                                    {tb.columns.map((c) => (
+                                      <td key={`${ri}-${c}`}>
+                                        {row[c] == null ? "—" : String(row[c])}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ))}
+                    </section>
+                  ) : null}
                   {activeItem.response.evidence_summary ? (
                     <section className="agent1-tab__evidence">
                       <h3 className="agent1-tab__evidenceTitle">

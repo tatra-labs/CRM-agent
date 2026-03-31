@@ -1301,10 +1301,105 @@ body {
   margin-top: 0.35rem;
 }
 
+.agent1-tab__answerMarkdown {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--demo-text);
+}
+
+.agent1-tab__answerMarkdown > :first-child {
+  margin-top: 0;
+}
+
+.agent1-tab__answerMarkdown > :last-child {
+  margin-bottom: 0;
+}
+
+.agent1-tab__answerMarkdown p {
+  margin: 0.45rem 0;
+}
+
+.agent1-tab__answerMarkdown ul,
+.agent1-tab__answerMarkdown ol {
+  margin: 0.45rem 0;
+  padding-left: 1.15rem;
+}
+
+.agent1-tab__answerMarkdown li {
+  margin: 0.2rem 0;
+}
+
+.agent1-tab__answerMarkdown code {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82em;
+  padding: 0.06rem 0.28rem;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid var(--demo-border);
+}
+
+.agent1-tab__answerMarkdown pre {
+  margin: 0.6rem 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-panel-strong);
+  overflow-x: auto;
+}
+
+.agent1-tab__answerMarkdown pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
 .agent1-tab__evidence {
   margin-top: 0.85rem;
   padding-top: 0.65rem;
   border-top: 1px solid var(--demo-border);
+}
+
+.agent1-tab__resultTableSection {
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--demo-border);
+}
+
+.agent1-tab__resultTableWrap + .agent1-tab__resultTableWrap {
+  margin-top: 0.8rem;
+}
+
+.agent1-tab__resultTableMeta {
+  margin: 0 0 0.45rem;
+  font-size: 0.82rem;
+  color: var(--demo-muted);
+}
+
+.agent1-tab__resultTableScroll {
+  overflow-x: auto;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+}
+
+.agent1-tab__resultTable {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+  font-size: 0.82rem;
+}
+
+.agent1-tab__resultTable th,
+.agent1-tab__resultTable td {
+  text-align: left;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid var(--demo-border);
+  white-space: nowrap;
+}
+
+.agent1-tab__resultTable th {
+  color: var(--demo-muted);
+  font-weight: 600;
+  background: var(--demo-panel-strong);
 }
 
 .agent1-tab__evidenceTitle {

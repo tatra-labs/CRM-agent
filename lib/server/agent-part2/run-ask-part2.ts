@@ -55,6 +55,34 @@ function buildEvidenceSummary(input: {
   return parts.join("\n");
 }
 
+function buildUiPayloadFromResults(input: {
+  sql?: SqlAgentResult;
+  cypher?: CypherAgentResult;
+}): Record<string, unknown> | null {
+  const blocks: Array<Record<string, unknown>> = [];
+  const append = (
+    kind: "sql" | "cypher",
+    result: SqlAgentResult | CypherAgentResult | undefined,
+  ) => {
+    if (!result || result.row_count <= 0 || result.result_preview.length === 0) return;
+    const first = result.result_preview[0] ?? {};
+    const columns = Object.keys(first);
+    blocks.push({
+      kind,
+      tcrc_result_id: result.tcrc_result_id ?? null,
+      row_count: result.row_count,
+      columns,
+      rows: result.result_preview,
+      query: result.query,
+      intent: result.summary.intent,
+    });
+  };
+  append("sql", input.sql);
+  append("cypher", input.cypher);
+  if (blocks.length === 0) return null;
+  return { tables: blocks };
+}
+
 async function synthesizeAnswerPart2(input: {
   client: AnthropicClientPart2;
   question: string;
@@ -383,6 +411,7 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
   }
 
   const evidenceSummary = buildEvidenceSummary({ sql: sqlResult, cypher: cypherResult });
+  const uiPayload = buildUiPayloadFromResults({ sql: sqlResult, cypher: cypherResult });
   const clarifiedSummary = JSON.stringify(clarified, null, 2);
 
   const answerText = await synthesizeAnswerPart2({
@@ -440,7 +469,7 @@ export async function runAskPart2(input: RunAskPart2Input): Promise<AskResponse>
       langfuse_url: null,
       confidence: null,
     },
-    ui_payload: null,
+    ui_payload: uiPayload,
     meta: { not_implemented: false, part2: true },
   };
 }
