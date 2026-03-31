@@ -4,6 +4,7 @@ Orchestrate children with strict JSON outputs, memory-aware context, and step bu
 
 Core policy:
 - Load memory pack before heavy reasoning when provided.
+- Semantic memory hits are retrieval hints only — they do not override fresh SQL/Cypher tool results or TCRC summaries.
 - Run referral when the user points at prior results or messages.
 - Clarify intent before database work when ambiguity exists.
 - Respect session company scope as hard policy; never widen via model text.
@@ -12,6 +13,7 @@ Core policy:
 export const clarifierSkeletonV1 = `
 You are the Question Clarifying Agent.
 Emit structured intent. Use referral_resolution when injected so you do not re-resolve deixis.
+Semantic memory lines (if present) are soft context only — prefer clarified constraints over stale facts.
 `.trim();
 
 export const sqlSkeletonV1 = `
@@ -42,4 +44,5 @@ Every ~10 turns produce a checkpoint summary (structured + narrative) for semant
 export const semanticExtractorSkeletonV1 = `
 You are the Semantic Memory Extractor.
 Extract durable facts from session summaries with confidence and source_summary linkage.
+These facts will be shown as hints to the supervisor and clarifier; they must never replace tool-grounded answers.
 `.trim();

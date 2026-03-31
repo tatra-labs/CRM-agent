@@ -725,3 +725,145 @@ export async function insertSemanticFacts(
   }
   return { ids };
 }
+
+/** Latest checkpoint `turn_index_end` for session-summary scheduling (Phase 7). */
+export async function getLatestSessionSummaryTurnEnd(
+  client: PoolClient,
+  agentSessionId: string,
+): Promise<number | null> {
+  const r = await client.query<{ turn_index_end: number }>(
+    `
+    SELECT turn_index_end
+    FROM session_summaries
+    WHERE agent_session_id = $1::uuid
+    ORDER BY created_at DESC
+    LIMIT 1
+    `,
+    [agentSessionId],
+  );
+  const row = r.rows[0];
+  return row ? row.turn_index_end : null;
+}
+
+export async function loadAgentTurnsInRange(
+  client: PoolClient,
+  agentSessionId: string,
+  turnIndexStart: number,
+  turnIndexEnd: number,
+): Promise<AgentTurnRow[]> {
+  const r = await client.query<{
+    id: string;
+    agent_session_id: string;
+    turn_index: number;
+    user_message: string;
+    user_message_ts: Date;
+    assistant_response: string | null;
+    final_status: AgentTurnRow["final_status"];
+    trace_summary: unknown;
+    created_at: Date;
+  }>(
+    `
+    SELECT
+      id,
+      agent_session_id,
+      turn_index,
+      user_message,
+      user_message_ts,
+      assistant_response,
+      final_status,
+      trace_summary,
+      created_at
+    FROM agent_turns
+    WHERE agent_session_id = $1::uuid
+      AND turn_index >= $2
+      AND turn_index <= $3
+    ORDER BY turn_index ASC
+    `,
+    [agentSessionId, turnIndexStart, turnIndexEnd],
+  );
+
+  return r.rows.map((row) => ({
+    id: row.id,
+    agent_session_id: row.agent_session_id,
+    turn_index: row.turn_index,
+    user_message: row.user_message,
+    user_message_ts: toIso(row.user_message_ts),
+    assistant_response: row.assistant_response,
+    final_status: row.final_status,
+    trace_summary: row.trace_summary,
+    created_at: toIso(row.created_at),
+  }));
+}
+
+/**
+ * Lexical overlap against user query (+ optional session summary hint). No pgvector required (Phase 7).
+ * Returns facts with at least one token match; if none, returns [].
+ */
+export async function searchSemanticMemoriesLexical(
+  client: PoolClient,
+  input: {
+    agentSessionId: string;
+    queryText: string;
+    sessionSummaryHint?: string;
+    limit: number;
+  },
+): Promise<
+  Array<{
+    semantic_memory_id: string;
+    fact: string;
+    confidence: number;
+    source_summary_id?: string;
+  }>
+> {
+  const r = await client.query<{
+    id: string;
+    fact_text: string;
+    confidence: string | null;
+    source_summary_id: string | null;
+  }>(
+    `
+    SELECT id, fact_text, confidence::text AS confidence, source_summary_id
+    FROM semantic_memories
+    WHERE agent_session_id = $1::uuid
+    ORDER BY created_at DESC
+    LIMIT 200
+    `,
+    [input.agentSessionId],
+  );
+
+  const blob = `${input.queryText}\n${input.sessionSummaryHint ?? ""}`.toLowerCase();
+  const words = [
+    ...new Set(
+      blob
+        .split(/\W+/u)
+        .map((w) => w.trim())
+        .filter((w) => w.length > 2),
+    ),
+  ].slice(0, 32);
+
+  const scored = r.rows.map((row) => {
+    const ft = row.fact_text.toLowerCase();
+    let score = 0;
+    for (const w of words) {
+      if (ft.includes(w)) score += 1;
+    }
+    const c = row.confidence ? Number(row.confidence) : 0.5;
+    return {
+      row,
+      score,
+      confidence: Number.isFinite(c) ? Math.min(1, Math.max(0, c)) : 0.5,
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score || b.confidence - a.confidence);
+  const picked = scored.filter((s) => s.score > 0).slice(0, input.limit);
+
+  return picked.map((s) => ({
+    semantic_memory_id: s.row.id,
+    fact: s.row.fact_text,
+    confidence: s.confidence,
+    ...(s.row.source_summary_id
+      ? { source_summary_id: s.row.source_summary_id }
+      : {}),
+  }));
+}

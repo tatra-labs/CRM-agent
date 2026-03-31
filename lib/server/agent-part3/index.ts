@@ -51,3 +51,15 @@ export type {
   BuildTemporalContextInput,
   TemporalContext,
 } from "@/lib/server/agent-part3/time/temporal-context";
+export {
+  applyMemoryPackToAgentState,
+  DEFAULT_PROCEDURAL_MEMORY_NAME,
+  loadMemoryPackForAgentTurn,
+} from "@/lib/server/agent-part3/memory/loader";
+export type { MemoryPackPart3 } from "@/lib/server/agent-part3/memory/loader";
+export {
+  runSessionSummaryPipelineIfNeeded,
+  shouldRunSessionSummaryJob,
+} from "@/lib/server/agent-part3/memory/session-summary";
+export type { RunSessionSummaryPipelineResult } from "@/lib/server/agent-part3/memory/session-summary";
+export { runSemanticExtractionAfterSummary } from "@/lib/server/agent-part3/memory/semantic-extract";
