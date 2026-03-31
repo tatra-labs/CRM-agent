@@ -275,6 +275,7 @@ export type IngestReviewBody = z.infer<typeof ingestReviewBodySchema>;
 // -----------------------------------------------------------------------------
 
 export const askRequestSchema = z.object({
+  session_id: z.string().uuid().optional(),
   question: z.string().min(1),
   session_company_scope: sessionCompanyScopeSchema.optional(),
 });
@@ -283,6 +284,7 @@ export type AskRequest = z.infer<typeof askRequestSchema>;
 
 export const askResponseSchema = z
   .object({
+    session_id: z.string().uuid().optional(),
     answer: z.unknown(),
     evidence_summary: z.string().optional(),
     trace: traceEnvelopeSchema.optional(),
@@ -296,6 +298,8 @@ export const chatRequestSchema = z.object({
   session_id: z.string().uuid(),
   message: z.string().min(1),
   session_company_scope: sessionCompanyScopeSchema.optional(),
+  /** Optional client clock for `user_message_ts` (ISO 8601). */
+  client_ts: z.string().datetime().optional(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
@@ -355,11 +359,20 @@ export type DebugTraceDetail = z.infer<typeof debugTraceDetailSchema>;
 export const debugTraceListResponseSchema = z
   .object({
     data: z.array(
-      z.object({
-        trace_id: z.string(),
-        route: z.string().optional(),
-        started_at: z.string().optional(),
-      }),
+      z
+        .object({
+          trace_id: z.string(),
+          route: z.string().optional(),
+          started_at: z.string().optional(),
+          session_id: z.string().optional(),
+          agent_session_id: z.string().optional(),
+          system_type: z.string().optional(),
+          turn_id: z.string().optional(),
+          turn_index: z.number().optional(),
+          user_message: z.string().optional(),
+          final_status: z.string().optional(),
+        })
+        .passthrough(),
     ),
   })
   .passthrough();

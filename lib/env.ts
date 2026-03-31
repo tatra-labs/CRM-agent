@@ -30,6 +30,27 @@ export function isAnthropicApiKeyConfigured(): boolean {
   return Boolean(optional("ANTHROPIC_API_KEY"));
 }
 
+/** Default LLM id for Part 2 / Part 3 agent orchestration (`plan/agent_plan.md`, `doc/agent-design.md`). */
+export function getAgentModel(): string {
+  return optional("AGENT_MODEL") ?? "claude-opus-4-6";
+}
+
+/** Tavily API key for `internet_search` tool adapters. */
+export function getTavilyApiKey(): string | undefined {
+  return optional("TAVILY_API_KEY");
+}
+
+export function isTavilyConfigured(): boolean {
+  return Boolean(getTavilyApiKey());
+}
+
+/** Embedding model id for Part 3 semantic memory; uses Anthropic API key when implemented. */
+export function getEmbeddingConfig() {
+  return {
+    model: optional("EMBEDDING_MODEL"),
+  };
+}
+
 /** Supabase — URL + keys for client/admin APIs; prefer DATABASE_URL for raw SQL from API routes. */
 export function getSupabaseConfig() {
   return {
@@ -213,4 +234,48 @@ export function shouldAutoProcessIngestAfterUpload(): boolean {
     if (v === "1" || v === "true" || v === "yes") return true;
   }
   return process.env.NODE_ENV !== "production";
+}
+
+function envTruthy(name: string): boolean {
+  const raw = optional(name);
+  if (!raw) return false;
+  const v = raw.toLowerCase().trim();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/** When unset, treated as true (safe rollout: opt-out with explicit false). */
+function envTruthyDefaultTrue(name: string): boolean {
+  const raw = optional(name);
+  if (raw === undefined) return true;
+  const v = raw.toLowerCase().trim();
+  if (v === "0" || v === "false" || v === "no") return false;
+  return true;
+}
+
+/**
+ * Phase 9–10: stateful Part 3 chat (`POST /api/chat`). True when **`AGENT_STATEFUL_CHAT`** or
+ * **`AGENT_SYSTEM_2`** is enabled. When false, the route returns the placeholder assistant message.
+ */
+export function isAgentStatefulChatEnabled(): boolean {
+  return envTruthy("AGENT_STATEFUL_CHAT") || envTruthy("AGENT_SYSTEM_2");
+}
+
+/** Alias for rollout docs — same gate as `isAgentStatefulChatEnabled`. */
+export function isAgentSystem2Enabled(): boolean {
+  return isAgentStatefulChatEnabled();
+}
+
+/** Part 3 referral child + cache writes. Default on; set `REFERRAL_ENABLED=false` to disable. */
+export function isReferralFeatureEnabled(): boolean {
+  return envTruthyDefaultTrue("REFERRAL_ENABLED");
+}
+
+/** Semantic memory search + post-summary extraction. Default on; set `SEMANTIC_MEMORY_ENABLED=false` to disable without dropping tables. */
+export function isSemanticMemoryEnabled(): boolean {
+  return envTruthyDefaultTrue("SEMANTIC_MEMORY_ENABLED");
+}
+
+/** Neo4j / Cypher branch in Part 3 tool adapter. Default on; set `GRAPH_BRANCH_ENABLED=false` to SQL-only graph path. */
+export function isGraphBranchEnabled(): boolean {
+  return envTruthyDefaultTrue("GRAPH_BRANCH_ENABLED");
 }

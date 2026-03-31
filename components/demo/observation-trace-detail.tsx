@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ObservationTraceTree } from "@/components/demo/observation-trace-tree";
+import { ObservationTrajectoryTimeline } from "@/components/demo/observation-trajectory-timeline";
 import { useDemoCompanies } from "@/components/demo/demo-companies-provider";
 import { useToast } from "@/components/demo/toast-provider";
 import { useTraceRegistry } from "@/components/demo/trace-registry-provider";
@@ -294,6 +295,7 @@ export function ObservationTraceDetail({ searchQuery }: Props) {
         embedded={!detail ? embeddedFallback : null}
         searchQuery={searchQuery}
       />
+      {detail ? <ObservationTrajectoryTimeline detail={detail} /> : null}
     </section>
   );
 }

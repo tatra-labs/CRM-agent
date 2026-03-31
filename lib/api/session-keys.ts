@@ -15,6 +15,8 @@ export const SESSION_STORAGE_KEYS = {
   /** `"true"` \| `"false"` — accessible companies right sidebar expanded. */
   sidebarCompaniesOpen: "tatra_sidebar_companies_open",
   agent1History: "agent1_history",
+  /** localStorage — must match `lib/demo/agent1-sessions.ts` (`tatra_agent1_sessions`). */
+  agent1Sessions: "tatra_agent1_sessions",
   /** localStorage — must match `lib/demo/agent2-sessions.ts` (`tatra_agent2_sessions`). */
   agent2Sessions: "tatra_agent2_sessions",
   lastTracePayload: "last_trace_payload",

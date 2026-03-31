@@ -6,6 +6,7 @@ const MAX_ITEMS = 40;
 
 export type Agent1HistoryItem = {
   id: string;
+  sessionId: string;
   at: string;
   question: string;
   response: AskResponse;
@@ -23,6 +24,7 @@ export function readAgent1History(): Agent1HistoryItem[] {
         x !== null &&
         typeof x === "object" &&
         typeof (x as Agent1HistoryItem).id === "string" &&
+        typeof (x as Partial<Agent1HistoryItem>).sessionId === "string" &&
         typeof (x as Agent1HistoryItem).question === "string" &&
         typeof (x as Agent1HistoryItem).at === "string" &&
         (x as Agent1HistoryItem).response !== undefined,

@@ -17,11 +17,12 @@ type Props = {
   searchQuery: string;
 };
 
-const TREE_KEYS: (keyof DebugTraceDetail)[] = [
+const TREE_KEYS: string[] = [
   "langgraph",
   "model_calls",
   "tool_calls",
   "statistics",
+  "trajectory",
   "final_response",
 ];
 
@@ -129,7 +130,7 @@ export function ObservationTraceTree({
     if (!detail) return [];
     const q = searchQuery;
     return TREE_KEYS.map((key) => {
-      const data = detail[key];
+      const data = (detail as Record<string, unknown>)[key];
       if (data === undefined || data === null) return null;
       if (!matchesSearch(data, q)) return null;
       const rowLike = findRowLikePayload(data);
