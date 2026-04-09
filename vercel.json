@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/internal/jobs/ingest",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/internal/jobs/ingest-cleanup",
+      "schedule": "0 * * * *"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "tatra-assessment",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "db:ensure-ingest-reliability": "node scripts/ensure-ingest-worker-reliability.mjs",
+    "db:clear": "node scripts/db-clear.mjs",
+    "db:dedup": "node scripts/db-dedup.mjs",
+    "db:init": "node scripts/db-init.mjs",
+    "ci": "npm run lint && npm run typecheck && npm run test:ingest && npm run build",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:install": "playwright install chromium",
+    "test:analyzer": "tsx --test tests/ingest-analyzer.test.ts",
+    "test:telemetry": "tsx --test tests/ingest-telemetry.test.ts",
+    "test:ingest": "tsx --test tests/ingest-analyzer.test.ts tests/ingest-telemetry.test.ts tests/ingest-csv.test.ts tests/ingest-content-fingerprint.test.ts tests/ingest-canonical-fingerprint.test.ts tests/ingest-review-schema.test.ts tests/ingest-status-progress.test.ts",
+    "test:agents": "tsx --test tests/agent-part2-schemas.test.ts tests/agent-part3-schemas.test.ts tests/agent-part3-persistence.test.ts tests/agent-part2-prompt-builder.test.ts tests/agent-part3-prompt-builder.test.ts tests/agent-part2-supervisor.test.ts tests/agent-part3-supervisor.test.ts tests/agent-part2-phase4.test.ts tests/agent-part2-sql-scope-integration.test.ts tests/agent-part2-tcrc-phase5.test.ts tests/agent-part3-tcrc-phase5.test.ts tests/agent-temporal-context.test.ts tests/agent-part3-memory.test.ts tests/agent-referral-cache.test.ts"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.37.0",
+    "csv-parse": "^6.2.1",
+    "dotenv": "^17.3.1",
+    "neo4j-driver": "^6.0.1",
+    "next": "^15.1.0",
+    "pg": "^8.13.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^8.57.0",
+    "eslint-config-next": "^15.1.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.7.0"
+  }
+}
