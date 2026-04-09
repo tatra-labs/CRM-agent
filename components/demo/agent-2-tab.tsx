@@ -145,6 +145,17 @@ export function Agent2Tab() {
       const response = await fetchChat(body);
       registerFromChatSuccess(response);
       setLastChatResponse(response);
+      const sentAtIso = new Date().toISOString();
+      const optimistic: ChatMessage[] = [
+        { role: "user", content: text, created_at: sentAtIso },
+        {
+          role: "assistant",
+          content: response.assistant_message,
+          created_at: sentAtIso,
+        },
+      ];
+      setMessages((prev) => [...prev, ...optimistic]);
+      setTurnCount((prev) => (typeof prev === "number" ? prev + 1 : 1));
 
       const frozen = normalizeScope(
         response.trace?.session_company_scope ?? scope,
@@ -167,9 +178,20 @@ export function Agent2Tab() {
       });
       setDraft("");
 
-      const history = await fetchChatHistory(response.session_id);
-      setMessages(history.messages);
-      setTurnCount(history.meta.turn_count);
+      try {
+        const history = await fetchChatHistory(response.session_id);
+        if (history.messages.length > 0) {
+          setMessages(history.messages);
+        }
+        if (
+          typeof history.meta.turn_count === "number" &&
+          history.meta.turn_count > 0
+        ) {
+          setTurnCount(history.meta.turn_count);
+        }
+      } catch {
+        // Keep optimistic messages visible even if history hydration fails.
+      }
     } catch (e) {
       setError(e);
     } finally {

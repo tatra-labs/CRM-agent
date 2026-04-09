@@ -148,7 +148,6 @@ export async function runSqlAgentPart3(input: {
   const { resultId } = await tools.tcrcAdd({
     session_id: sessionId,
     turn_id: turnId,
-    source_tool_call_id: randomUUID(),
     scope_company_ids: state.sessionCompanyScope,
     raw_result: { rows: exec.rows, row_count: exec.rowCount },
     summary,

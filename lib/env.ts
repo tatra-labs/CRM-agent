@@ -257,6 +257,11 @@ function envTruthyDefaultTrue(name: string): boolean {
  * **`AGENT_SYSTEM_2`** is enabled. When false, the route returns the placeholder assistant message.
  */
 export function isAgentStatefulChatEnabled(): boolean {
+  const explicitStateful = optional("AGENT_STATEFUL_CHAT");
+  const explicitSystem2 = optional("AGENT_SYSTEM_2");
+  if (explicitStateful === undefined && explicitSystem2 === undefined) {
+    return true;
+  }
   return envTruthy("AGENT_STATEFUL_CHAT") || envTruthy("AGENT_SYSTEM_2");
 }
 
